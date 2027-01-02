@@ -129,7 +129,7 @@ export class AppTriggerService {
             properties?.[name]?.default === undefined &&
             !String(config?.[name] ?? "").trim(),
         );
-        return setting && { event, name: setting.name, label: setting.label };
+        return setting && { event, label: setting.label };
       }),
     );
     return missing.find(Boolean);

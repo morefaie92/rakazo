@@ -240,14 +240,17 @@ describe("resolveRoutineEvents", () => {
     };
     const appTriggers = {
       getProvider: () => ({}),
-      missingSetting: async () => ({ event: "pushed", name: "owner", label: "Owner" }),
+      missingSetting: async () => ({ event: "pushed", label: "Owner" }),
     };
     expect(
       await resolveRoutineEvents({ prisma: triggerPrisma(), appTriggers }, bot, "owner-1", {
         ...none,
         appEvents: [sub],
       }),
-    ).toEqual({ error: "App event pushed needs config.owner." });
+    ).toEqual({
+      error:
+        "App event pushed is missing a required setting. Check its configSchema with schedule_events.",
+    });
   });
 
   it("needs a server that receives mail and a bot address for email", async () => {

@@ -415,8 +415,8 @@ describe("AppTriggerService", () => {
         { provider: "gmail", app: "gmail", event, ...(config ? { config } : {}) },
       ]);
 
-    expect(await missing("filed")).toEqual({ event: "filed", name: "owner", label: "Owner" });
-    expect(await missing("filed", { owner: "  " })).toMatchObject({ name: "owner" });
+    expect(await missing("filed")).toEqual({ event: "filed", label: "Owner" });
+    expect(await missing("filed", { owner: "  " })).toMatchObject({ label: "Owner" });
     expect(await missing("filed", { owner: "alice" })).toBeUndefined();
     // Without a schema there is nothing to check, and a slow provider does not hold up the save.
     expect(await missing("unknown")).toBeUndefined();

@@ -616,7 +616,12 @@ export async function resolveRoutineEvents(
   }
   const actor = { spaceId: bot.spaceId ?? "", userId };
   const setting = await deps.appTriggers?.missingSetting?.(actor, appEvents);
-  if (setting) return { error: `App event ${setting.event} needs config.${setting.name}.` };
+  if (setting) {
+    // Setting names come from the provider. schedule_events returns them marked as untrusted.
+    return {
+      error: `App event ${setting.event} is missing a required setting. Check its configSchema with schedule_events.`,
+    };
+  }
   return { ok: true, events: combined.data };
 }
 
