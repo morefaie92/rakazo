@@ -39,7 +39,7 @@ import { modelProviderDefinition } from "./model-provider-registry.js";
 import type { StoredModelSecret } from "./model-secret.js";
 import { parseModelSecret, serializeModelSecret } from "./model-secret.js";
 import { enabledOpenAiCompatibleModelIds } from "./model-selection.js";
-import { connectionModelSettings } from "./model-settings.js";
+import { compatibleSettingsWithoutLimits, connectionModelSettings } from "./model-settings.js";
 import {
   catalogKnowsModel,
   modelIdSupportsImages,
@@ -432,7 +432,7 @@ function compatibleModelDefaultsDto(
 ): { modelDefaults?: Record<string, ModelSettings> } {
   const entries = enabledOpenAiCompatibleModelIds(secret, row.defaultModel)
     .filter((id) => !catalogKnowsModel(row.provider, id))
-    .map((id) => [id, connectionModelSettings(secret, row.provider, id, row)] as const)
+    .map((id) => [id, compatibleSettingsWithoutLimits(secret, id, row)] as const)
     .filter(([, defaults]) => Object.keys(defaults).length > 0);
   return entries.length > 0 ? { modelDefaults: Object.fromEntries(entries) } : {};
 }

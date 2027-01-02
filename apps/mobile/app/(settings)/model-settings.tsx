@@ -6,6 +6,7 @@ import {
   MAX_MODEL_CONTEXT_WINDOW,
   MAX_MODEL_MAX_TOKENS,
   OPENAI_COMPATIBLE_PROVIDER_ID,
+  parseModelContextWindow,
 } from "@rakazo/contracts";
 import type { ModelSettingsFields } from "@rakazo/core";
 import {
@@ -201,7 +202,8 @@ function ModelSettingsForm(route: ModelRoute) {
   const provider = credential.provider;
   const { thinkingLevels, request, fields } = form;
   const runs = credential.modelDefaults?.[modelId];
-  const defaults = modelSettingsDefaults(provider, entry, runs);
+  const contextWindow = parseModelContextWindow(fields.contextWindow);
+  const defaults = modelSettingsDefaults(provider, entry, runs, contextWindow);
   const capabilities = modelCapabilitiesConfigurable(provider, entry);
 
   function update(patch: Partial<ModelSettingsFields>) {

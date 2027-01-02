@@ -7,6 +7,7 @@ import {
   cliThinkingLevels,
   codexLiveListsModel,
   compatibleEndpointPreset,
+  compatibleSettingsWithoutLimits,
   compatibleThinkingLevels,
   connectablePersonalCli,
   dataRetentionForConnect,
@@ -444,6 +445,10 @@ export async function saveConnectionModelSettings(
         credential.provider,
         catalogEntryFor(listPiCatalog(), credential.provider, input.modelId) ??
           liveCatalogEntry(credential.provider, input.modelId),
+        secret.kind === "openai_compatible"
+          ? compatibleSettingsWithoutLimits(secret, input.modelId)
+          : undefined,
+        input.settings.contextWindow,
       );
       if (
         (input.settings.maxTokens !== undefined || input.settings.contextWindow !== undefined) &&

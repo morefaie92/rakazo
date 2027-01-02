@@ -22,18 +22,43 @@ export function connectionModelSettings(
   const settings = savedModelSettings(secret, modelId, credential);
   if (!catalogKnowsModel(provider, modelId)) {
     if (secret.kind !== "openai_compatible") return settings;
-    const merged = withModelDefaults(compatibleModelDefaults(secret, modelId), settings);
-    if (secret.apiProtocol) merged.apiProtocol ??= secret.apiProtocol;
-    // The list names the model's ceiling; a request asks for the usual modest share of it.
-    if (settings.maxTokens === undefined && merged.maxTokens !== undefined)
-      merged.maxTokens = Math.min(
-        merged.maxTokens,
-        merged.reasoning ? REASONING_MODEL_MAX_TOKENS : DEFAULT_MODEL_MAX_TOKENS,
-      );
-    return merged;
+    return mergedCompatibleSettings(secret, modelId, settings);
   }
   const { images: _images, reasoning: _reasoning, thinkingLevel: _level, ...limits } = settings;
   return limits;
+}
+
+/**
+ * What a compatible model runs with while its own limit fields are empty. Limits saved for the
+ * whole connection are left out too, as saving a model's settings stops them applying to it.
+ */
+export function compatibleSettingsWithoutLimits(
+  secret: Extract<StoredModelSecret, { kind: "openai_compatible" }>,
+  modelId: string,
+  credential?: LegacyCredential,
+): ModelSettings {
+  const {
+    contextWindow: _contextWindow,
+    maxTokens: _maxTokens,
+    ...settings
+  } = savedModelSettings(secret, modelId, credential);
+  return mergedCompatibleSettings(secret, modelId, settings);
+}
+
+function mergedCompatibleSettings(
+  secret: Extract<StoredModelSecret, { kind: "openai_compatible" }>,
+  modelId: string,
+  settings: ModelSettings,
+): ModelSettings {
+  const merged = withModelDefaults(compatibleModelDefaults(secret, modelId), settings);
+  if (secret.apiProtocol) merged.apiProtocol ??= secret.apiProtocol;
+  // The list names the model's ceiling; a request asks for the usual modest share of it.
+  if (settings.maxTokens === undefined && merged.maxTokens !== undefined)
+    merged.maxTokens = Math.min(
+      merged.maxTokens,
+      merged.reasoning ? REASONING_MODEL_MAX_TOKENS : DEFAULT_MODEL_MAX_TOKENS,
+    );
+  return merged;
 }
 
 /**

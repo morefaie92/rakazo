@@ -58,6 +58,10 @@ describe("modelSettingsDefaults", () => {
       contextWindow: 262_144,
       maxTokens: 4_096,
     });
+    const listed = { contextWindow: 65_536, maxTokens: 32_768 };
+    expect(modelSettingsDefaults(COMPATIBLE, undefined, listed)).toEqual(listed);
+    // A smaller context limit of its own drops the listed output, as in a run.
+    expect(modelSettingsDefaults(COMPATIBLE, undefined, listed, 16_384).maxTokens).toBe(4_096);
   });
 });
 

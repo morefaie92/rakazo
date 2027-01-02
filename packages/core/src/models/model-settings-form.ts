@@ -179,18 +179,22 @@ export function connectionModels(
 
 /**
  * The values a model runs with when its fields are left empty. `runs` is what the server says a
- * compatible model runs with (`modelDefaults`).
+ * compatible model runs with (`modelDefaults`); its output limit is dropped, as in a run, when it
+ * does not fit under the context limit entered beside it.
  */
 export function modelSettingsDefaults(
   provider: string,
   entry: SettingsEntry | undefined,
   runs?: ModelSettings,
+  enteredContextWindow?: number,
 ): { contextWindow?: number; maxTokens?: number } {
-  if (provider === OPENAI_COMPATIBLE_PROVIDER_ID)
+  if (provider === OPENAI_COMPATIBLE_PROVIDER_ID) {
+    const fits = modelOutputLeavesInputRoom(runs?.maxTokens, enteredContextWindow);
     return {
       contextWindow: runs?.contextWindow ?? DEFAULT_MODEL_CONTEXT_WINDOW,
-      maxTokens: runs?.maxTokens ?? DEFAULT_MODEL_MAX_TOKENS,
+      maxTokens: (fits ? runs?.maxTokens : undefined) ?? DEFAULT_MODEL_MAX_TOKENS,
     };
+  }
   return { contextWindow: entry?.contextWindow, maxTokens: entry?.maxTokens };
 }
 
@@ -434,7 +438,7 @@ export function modelSettingsRequest(input: {
     if (maxTokens === undefined) return { status: "invalid", field: "maxTokens" };
     settings.maxTokens = maxTokens;
   }
-  const defaults = modelSettingsDefaults(provider, entry, runs);
+  const defaults = modelSettingsDefaults(provider, entry, runs, settings.contextWindow);
   if (
     (settings.maxTokens !== undefined || settings.contextWindow !== undefined) &&
     !modelOutputLeavesInputRoom(

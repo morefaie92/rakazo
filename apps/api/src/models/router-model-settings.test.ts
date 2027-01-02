@@ -616,6 +616,25 @@ describe("model settings", () => {
     }
   });
 
+  it("accepts a context-only override above the output limit the server's list names", async () => {
+    const { call, stored } = settingsDeps(
+      JSON.stringify({
+        kind: "openai_compatible",
+        baseUrl: "https://models.example.test/v1",
+        listedModels: { served: { maxTokens: 2048, contextWindow: 8192 } },
+      }),
+      "served",
+      "openai-compatible",
+    );
+    const response = await call({
+      credentialId: "connection-1",
+      modelId: "served",
+      settings: { contextWindow: 4096 },
+    });
+    expect(response.status).toBe(200);
+    expect(stored().models).toEqual({ served: { contextWindow: 4096 } });
+  });
+
   it("caps how many models on one connection keep their own settings", async () => {
     const models = Object.fromEntries(
       Array.from({ length: MAX_MODEL_SETTINGS_PER_CONNECTION }, (_, index) => [

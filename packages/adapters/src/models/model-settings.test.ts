@@ -1,4 +1,9 @@
-import { credentialModelSettings, modelSettingsFields, modelSettingsRequest } from "@rakazo/core";
+import {
+  credentialModelSettings,
+  modelSettingsFields,
+  modelSettingsForm,
+  modelSettingsRequest,
+} from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
 import { liveCatalogEntry } from "../runtime/pi/models/pi-live-catalog.js";
 import { resolveRuntimeModel } from "../runtime/pi/pi-runtime-models.js";
@@ -480,6 +485,26 @@ describe("compatible model defaults", () => {
       }),
     );
     expect(connectionModelSettings(listedText, row.provider, "big").maxTokens).toBe(32_768);
+  });
+
+  it.each([
+    ["its own", { models: { plain: { maxTokens: 8_192 } } }],
+    ["the connection's earlier", { maxTokens: 8_192 }],
+  ])("measure an emptied output field by what then runs, not %s saved limit", (_, saved) => {
+    const hosted = parseModelSecret(
+      JSON.stringify({
+        kind: "openai_compatible",
+        baseUrl: "https://models.example.test/v1",
+        ...saved,
+      }),
+    );
+    const dto = modelCredentialDto(row, serializeModelSecret(hosted));
+    const { request } = modelSettingsForm(dto, undefined, "plain", {
+      contextWindow: "8192",
+      maxTokens: "",
+    });
+    expect(request).toMatchObject({ status: "ready", settings: { contextWindow: 8_192 } });
+    expect(request).not.toHaveProperty("settings.maxTokens");
   });
 
   it("assume neither on a local server", () => {
