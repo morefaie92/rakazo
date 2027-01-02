@@ -203,6 +203,8 @@ export const RunSchema = z.object({
   routineName: z.string().nullable().optional(),
   modelProvider: z.string().nullable(),
   modelId: z.string().nullable(),
+  /** The run uses its routine's own model, so changing the bot's does not reach it. */
+  modelPinned: z.boolean().optional(),
   error: z.string().nullable(),
   /** The worker confirmed that this failure can start a fresh reply. */
   retryable: z.boolean().optional(),

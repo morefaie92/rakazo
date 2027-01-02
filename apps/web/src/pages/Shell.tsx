@@ -331,7 +331,7 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
     setBots,
     refreshThread,
     openGroup: (id) => navigate(`/app/g/${id}`),
-    setPanel,
+    rightPanel: { panel, setPanel },
     onConnectApps: () => setOverlay({ kind: "integrations" }),
     messagingIdentities,
     chatConnections,

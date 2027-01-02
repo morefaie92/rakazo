@@ -1,6 +1,13 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { captureScreenshot, completeOnboarding, openNewSpace, signup } from "../helpers/helpers";
+import {
+  activeBotId,
+  captureScreenshot,
+  completeOnboarding,
+  openNewSpace,
+  rpc,
+  signup,
+} from "../helpers/helpers";
 
 function isPresented(error: Locator) {
   return error.evaluate((element) => {
@@ -222,4 +229,54 @@ test("a model server Rakazo cannot reach says so, with what the check found", as
   await error.getByRole("button", { name: "Details" }).click();
   await expect(error.locator("pre")).toHaveText(runError);
   await captureScreenshot(page, testInfo, "model-server-unreachable-details");
+});
+
+test("a routine's failure on its own model leads to the routine, not the bot's model", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `run-routine-model-${Date.now()}@rakazo.test`, "password12", "Routine Model");
+  await completeOnboarding(page);
+  const chat = page.url();
+  const botId = activeBotId(page);
+  const routine = await rpc<{ id: string }>(page, "routines/create", {
+    botId,
+    name: "Morning report",
+    prompt: "fail this run",
+    crons: ["0 8 * * *"],
+    timezone: "UTC",
+    active: true,
+  });
+  // It fails while the chat is closed, as a seen failure does not show again on opening it.
+  await page.goto("about:blank");
+  await rpc(page, "routines/testRun", { routineId: routine.id });
+  type Run = { status: string; error: string | null; modelPinned?: boolean };
+  await expect
+    .poll(
+      async () => (await rpc<{ run: Run | null }>(page, "threads/get", { botId })).run?.status,
+      {
+        timeout: 30_000,
+      },
+    )
+    .toBe("failed");
+  // The scripted runtime has no models to pin, so mark its failed run as one on the routine's own.
+  await page.route(/\/rpc\/(bootstrap|threads\/get)$/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as {
+      json?: { run?: Run | null; thread?: { run: Run | null } | null };
+    };
+    const run = body.json?.run ?? body.json?.thread?.run;
+    if (run?.status === "failed") {
+      run.error = '404: {"error":{"message":"The model `old-model` does not exist"}}';
+      run.modelPinned = true;
+    }
+    await route.fulfill({ response, json: body });
+  });
+  await page.goto(chat);
+  const error = page.getByTestId("composer-error");
+  await expect(error.getByTestId("composer-error-action")).toBeVisible({ timeout: 30_000 });
+  await captureScreenshot(page, testInfo, "routine-model-failure");
+  await error.getByRole("button", { name: "Open routine" }).click();
+  await expect(page.getByLabel("Name")).toHaveValue("Morning report");
+  await expect(error).toBeVisible();
+  await captureScreenshot(page, testInfo, "routine-opened-from-failure");
 });

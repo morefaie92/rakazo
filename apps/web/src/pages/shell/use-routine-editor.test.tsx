@@ -10,6 +10,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { createSpaceRpc } from "../../lib/query/rpc";
 import { draftStateFromRoutine } from "../../lib/routines/routine-draft";
+import type { Panel } from "./right-panel-state";
 import { useRoutineEditor } from "./use-routine-editor";
 
 const routine: Routine = {
@@ -49,6 +50,7 @@ const testRun = vi.fn();
 const openGroup = vi.fn();
 const refreshThread = vi.fn(async () => ({}) as never);
 let activeBot: Bot;
+let panel: Panel;
 const activeBotId = { current: "" };
 
 function Harness() {
@@ -65,13 +67,14 @@ function Harness() {
     setBots: () => {},
     refreshThread,
     openGroup,
-    setPanel: () => {},
+    rightPanel: { panel, setPanel: () => {} },
   });
   return null;
 }
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  panel = null;
   activeBot = { id: "bot-1", webhookConfigured: false } as Bot;
   activeBotId.current = activeBot.id;
   update.mockImplementation(() => {
@@ -138,6 +141,16 @@ it("keeps edits made while a save is in flight", async () => {
   expect(editor.editingRoutine?.name).toBe("Weekly");
   expect(editor.editorProps!.draft.name).toBe("Monthly");
   expect(editor.editorProps!.draft.prompt).toBe("Check in.");
+});
+
+it("keeps unsaved edits when a link opens the routine already on screen", () => {
+  act(() => editor.editRoutine(routine));
+  panel = "routine";
+  act(() => editor.editorProps!.onChange({ ...editor.editorProps!.draft, name: "Edited" }));
+  act(() => editor.editRoutine({ ...routine }));
+  expect(editor.editorProps!.draft.name).toBe("Edited");
+  act(() => editor.editRoutine({ ...routine, id: "routine-2", name: "Weekly" }));
+  expect(editor.editorProps!.draft.name).toBe("Weekly");
 });
 
 it("saves a copy in the zone of the routine it copies", async () => {

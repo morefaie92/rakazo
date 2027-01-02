@@ -76,6 +76,7 @@ export async function appendEventInTransaction(
           trigger: run.trigger,
           runCreatedAt: run.createdAt.toISOString(),
           ...(terminal ? { completedAt: run.completedAt?.toISOString() ?? null } : {}),
+          ...(terminal && run.modelPinned ? { modelPinned: true, routineId: run.routineId } : {}),
         }
       : input.payload,
   );

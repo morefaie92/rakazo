@@ -261,7 +261,7 @@ export async function threadSnapshot(
           // lack a completion timestamp, so rank them by creation time in the same query.
           tx.$queryRaw<Array<Parameters<typeof mapRunWithRetryEligibility>[1]>>`
           SELECT id, "userId", "botId", "threadId", "taskId", status, trigger, "routineId",
-                 "modelProvider", "modelId", error, "startedAt", "completedAt", "createdAt", "sourceMessageId"
+                 "modelProvider", "modelId", "modelPinned", error, "startedAt", "completedAt", "createdAt", "sourceMessageId"
           FROM runs
           WHERE "threadId" = ${target.threadId}
             AND trigger NOT IN (${hiddenTriggerSql})
@@ -414,6 +414,7 @@ function mapRun(run: {
   routine?: { name: string } | null;
   modelProvider: string | null;
   modelId: string | null;
+  modelPinned: boolean;
   error: string | null;
   startedAt: Date | null;
   completedAt: Date | null;
@@ -431,6 +432,7 @@ function mapRun(run: {
     ...(run.routine ? { routineName: run.routine.name } : {}),
     modelProvider: run.modelProvider,
     modelId: run.modelId,
+    modelPinned: run.modelPinned,
     // Same display clamp as live run.failed events so a huge stored error cannot bypass it.
     error:
       run.status === "failed"

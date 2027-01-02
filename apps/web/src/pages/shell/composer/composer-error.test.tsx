@@ -2,6 +2,7 @@
 
 import { i18n } from "@lingui/core";
 import type { BillingStatus } from "@rakazo/contracts";
+import type { ComponentProps } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -24,8 +25,8 @@ beforeEach(() => {
   }));
 });
 
-/** The failure card a reply shows when the server refused it for want of computer time. */
-async function renderRunError(onOpenBilling: () => void) {
+/** A reply's failure card, by default one the server refused for want of computer time. */
+async function renderRunError(props: Partial<ComponentProps<typeof ComposerError>> = {}) {
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   await act(async () =>
@@ -37,9 +38,10 @@ async function renderRunError(onOpenBilling: () => void) {
         onRunErrorPresented={vi.fn()}
         onOpenModels={vi.fn()}
         onOpenConnections={vi.fn()}
-        onOpenBilling={onOpenBilling}
+        onOpenBilling={vi.fn()}
         onDismissError={vi.fn()}
         textareaRef={{ current: null }}
+        {...props}
       />,
     ),
   );
@@ -48,6 +50,8 @@ async function renderRunError(onOpenBilling: () => void) {
   return {
     text: error?.textContent ?? "",
     action: action?.textContent ?? null,
+    button: (testId: string) =>
+      error?.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`),
     clickAction: () => act(() => action?.click()),
     unmount: async () => {
       await act(async () => root.unmount());
@@ -81,7 +85,7 @@ it.each([
   async (spent, summary, label) => {
     billing.status = { canManage: true, creditPurchasesEnabled: true, ...spent } as BillingStatus;
     const onOpenBilling = vi.fn();
-    const card = await renderRunError(onOpenBilling);
+    const card = await renderRunError({ onOpenBilling });
     try {
       expect(card.text).toContain(summary);
       expect(card.text).not.toContain("This month's computer hours are used up.");
@@ -101,11 +105,35 @@ it("keeps the plan's own hours when its computer limit is what ran out", async (
     creditPurchasesEnabled: true,
     usedUpKinds: [{ kind: "computer", resetsAt: "2030-01-01T00:00:00.000Z" }],
   } as BillingStatus;
-  const card = await renderRunError(vi.fn());
+  const card = await renderRunError();
   try {
     expect(card.text).toContain("This month's computer hours are used up.");
   } finally {
     await card.unmount();
+  }
+});
+
+it.each([
+  ["composer-error-action", '409: {"error":{"message":"This endpoint is paused"}}'],
+  ["composer-error-switch-model", '401: {"message":"Your authentication token has expired."}'],
+])("offers the routine instead of a bot model switch at %s", async (testId, runError) => {
+  const onSwitchModel = vi.fn();
+  const onOpen = vi.fn();
+  const follows = await renderRunError({ runError, onSwitchModel });
+  const pinned = await renderRunError({ runError, onSwitchModel, routineModel: { onOpen } });
+  const deleted = await renderRunError({ runError, onSwitchModel, routineModel: {} });
+  try {
+    expect(follows.button(testId)?.textContent).toBe("Switch model");
+    expect(pinned.button(testId)?.textContent).toBe("Open routine");
+    expect(pinned.text).not.toContain("Switch model");
+    act(() => pinned.button(testId)?.click());
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(onSwitchModel).not.toHaveBeenCalled();
+    expect(deleted.text).not.toMatch(/Switch model|Choose a model|Open routine/);
+  } finally {
+    await follows.unmount();
+    await pinned.unmount();
+    await deleted.unmount();
   }
 });
 

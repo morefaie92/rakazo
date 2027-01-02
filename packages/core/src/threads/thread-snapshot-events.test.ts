@@ -773,6 +773,29 @@ describe("thread event reduction", () => {
     expect(resumed?.run?.routineName).toBe("Daily check");
   });
 
+  it("keeps the routine and its own model on a run that failed before it started", () => {
+    const failed = reduceThreadSnapshot(
+      snapshot([]),
+      event({
+        type: "run.failed",
+        seq: 4,
+        runId: "run-1",
+        payload: {
+          error: "Model is not available",
+          trigger: "routine",
+          modelPinned: true,
+          routineId: "routine-1",
+        },
+      }),
+    );
+    expect(failed?.run).toMatchObject({
+      status: "failed",
+      trigger: "routine",
+      modelPinned: true,
+      routineId: "routine-1",
+    });
+  });
+
   it("event-sources the active run on run.started so Stop does not wait on threads.get", () => {
     const initial = snapshot([]);
     const started = reduceThreadSnapshot(

@@ -718,6 +718,7 @@ export async function assertRunCanWriteHistory(
       leaseFence: true,
       trigger: true,
       routineId: true,
+      modelPinned: true,
       createdAt: true,
       completedAt: true,
     },

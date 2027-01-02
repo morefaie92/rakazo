@@ -24,6 +24,7 @@ import { Button, toast } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ErrorBoundary } from "../../../components/ErrorBoundary";
 import { forwardComposerOffers } from "../../../lib/composer/composer-draft";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
@@ -125,6 +126,29 @@ export const ChatComposerArea = memo(function ChatComposerArea({
   const [diagnosing, setDiagnosing] = useState(false);
   const lockedModel = useMemberLimits().model;
   const failedRun = activeSnapshot?.run;
+  const usedRoutineModel = !lockedModel && failedRun?.modelPinned === true;
+  // A group has no routine panel; a run from a delivery or a deleted routine names no routine.
+  const failedRoutineId = inGroup ? null : failedRun?.routineId;
+  const [, setSearchParams] = useSearchParams();
+  const routineModel = useMemo(
+    () =>
+      usedRoutineModel
+        ? {
+            onOpen: failedRoutineId
+              ? () =>
+                  setSearchParams(
+                    (current) => {
+                      const next = new URLSearchParams(current);
+                      next.set("routine", failedRoutineId);
+                      return next;
+                    },
+                    { replace: true },
+                  )
+              : undefined,
+          }
+        : undefined,
+    [usedRoutineModel, failedRoutineId, setSearchParams],
+  );
   const openModelsProvider = useCallback(
     (provider: string) => openSettings("models", null, provider),
     [openSettings],
@@ -156,7 +180,8 @@ export const ChatComposerArea = memo(function ChatComposerArea({
     runId: composer.displayedRunErrorId,
     modelKey: activeModelKey,
     shouldDismiss: Boolean(
-      composer.displayedRunError &&
+      !usedRoutineModel &&
+        composer.displayedRunError &&
         runErrorOffersModelFallback(normalizeRunError(composer.displayedRunError)),
     ),
     onDismiss: composer.dismissComposerError,
@@ -385,6 +410,7 @@ export const ChatComposerArea = memo(function ChatComposerArea({
         modelConnection={modelConnection}
         modelFallback={modelFallback}
         onSwitchModel={openComposerModelPicker}
+        routineModel={routineModel}
         onRunErrorPresented={composer.handleRunErrorPresented}
         onDismissError={composer.dismissComposerError}
         onRetryRun={composer.retryRun}

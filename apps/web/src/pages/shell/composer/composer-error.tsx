@@ -56,6 +56,8 @@ export type ComposerErrorProps = {
   modelFallback?: ModelFallbackTarget | null;
   /** Opens the composer model picker directly, when shown in this chat. */
   onSwitchModel?: () => void;
+  /** Set when the failed run used a routine's own model, which switching the bot's cannot fix. */
+  routineModel?: { onOpen?: () => void };
   onRunErrorPresented: (runId: string) => void;
   onOpenModels: () => void;
   onOpenConnections: () => void;
@@ -76,6 +78,7 @@ export function ComposerError({
   modelConnection,
   modelFallback,
   onSwitchModel,
+  routineModel,
   onRunErrorPresented,
   onOpenModels,
   onOpenConnections,
@@ -208,12 +211,14 @@ export function ComposerError({
             : hoursOut === "plan"
               ? t`This month's computer hours are used up.`
               : null;
-  const canSwitchModelOnError = Boolean(
-    !sendError &&
-      normalizedRunError &&
-      onSwitchModel &&
-      runErrorOffersModelFallback(normalizedRunError),
+  const offersModelFallback = Boolean(
+    !sendError && normalizedRunError && runErrorOffersModelFallback(normalizedRunError),
   );
+  const switchModel = routineModel ? routineModel.onOpen : onSwitchModel;
+  const switchAction =
+    offersModelFallback && switchModel
+      ? { label: routineModel ? t`Open routine` : t`Switch model`, onClick: switchModel }
+      : null;
   const connectionAction =
     recovery === "connection"
       ? {
@@ -231,10 +236,8 @@ export function ComposerError({
       : null;
   const recoveryAction =
     recovery === "model"
-      ? {
-          label: canSwitchModelOnError ? t`Switch model` : t`Choose a model`,
-          onClick: canSwitchModelOnError && onSwitchModel ? onSwitchModel : onOpenModels,
-        }
+      ? (switchAction ??
+        (routineModel ? null : { label: t`Choose a model`, onClick: onOpenModels }))
       : connectionAction
         ? connectionAction
         : recovery === "signIn"
@@ -257,17 +260,10 @@ export function ComposerError({
                             : t`Upgrade`,
                 onClick: onOpenBilling,
               }
-            : canSwitchModelOnError && onSwitchModel
-              ? { label: t`Switch model`, onClick: onSwitchModel }
-              : null;
+            : switchAction;
 
   const secondarySwitchAction =
-    canSwitchModelOnError &&
-    onSwitchModel &&
-    recoveryAction &&
-    recoveryAction.onClick !== onSwitchModel
-      ? { label: t`Switch model`, onClick: onSwitchModel }
-      : null;
+    recoveryAction && recoveryAction !== switchAction ? switchAction : null;
 
   const expiring = !sendError && !runError ? modelSignIn?.expiring : null;
   const expiringSummary = expiring
@@ -304,7 +300,8 @@ export function ComposerError({
       ? creditsOutSwitchAction
       : null
     : secondarySwitchAction;
-  const fallbackTarget = canSwitchModelOnError ? (modelFallback ?? null) : null;
+  // The one-click backup changes the bot's model too.
+  const fallbackTarget = switchAction && !routineModel ? (modelFallback ?? null) : null;
   const retryButton =
     !sendError &&
     normalizedRunError &&

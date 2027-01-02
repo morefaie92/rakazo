@@ -4,6 +4,7 @@ import type { PrismaClient } from "../database/client.js";
 import { createDb } from "../database/client.js";
 import { asSystem, runAsSystem, runAsTenant } from "../database/row-security.js";
 import { provisionMessagingIdentity } from "../messaging/messaging.js";
+import { appendEventInTransaction } from "./append-event.js";
 import type { AppendEventInput } from "./events.js";
 import { appendEvent } from "./events.js";
 import { RunHistoryWriteError } from "./messages.js";
@@ -132,6 +133,30 @@ describePostgres("appending a thread event (PostgreSQL)", () => {
     await append({ payload: { delta: " more", streaming: true } });
     const run = await system.run.findUniqueOrThrow({ where: { id: runId } });
     expect(run.firstResponseAt?.toISOString()).toBe(reply.createdAt);
+  });
+
+  it("says a failed run used its routine's own model", async () => {
+    await system.run.update({
+      where: { id: runId },
+      data: { trigger: "routine", modelPinned: true },
+    });
+    const failed = await runAsTenant({ spaceId, userId }, () =>
+      prisma.$transaction((tx) =>
+        appendEventInTransaction(tx, {
+          spaceId,
+          threadId,
+          botId,
+          runId,
+          type: "run.failed",
+          payload: { error: "No such model" },
+        }),
+      ),
+    );
+    expect(failed.payload).toMatchObject({
+      trigger: "routine",
+      modelPinned: true,
+      routineId: null,
+    });
   });
 
   it("gives concurrent writers distinct seqs in commit order", async () => {

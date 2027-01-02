@@ -342,6 +342,13 @@ function reduce(prev: LiveThreadSnapshot, event: ThreadSnapshotEvent): LiveThrea
             status: "failed",
             error: failure,
             ...(payload.retryable === true ? { retryable: true } : {}),
+            ...(payload.modelPinned === true
+              ? {
+                  modelPinned: true,
+                  // Null once the routine is deleted, even if the run started with one.
+                  routineId: typeof payload.routineId === "string" ? payload.routineId : null,
+                }
+              : {}),
           }
         : null;
     const previousFailure = prev.run?.status === "failed" ? prev.run : null;

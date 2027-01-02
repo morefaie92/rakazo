@@ -48,7 +48,7 @@ export function useRoutineEditor({
   setBots,
   refreshThread,
   openGroup,
-  setPanel,
+  rightPanel: { panel, setPanel },
   onConnectApps,
   messagingIdentities,
   chatConnections,
@@ -68,7 +68,7 @@ export function useRoutineEditor({
   setBots: Dispatch<SetStateAction<Bot[]>>;
   refreshThread: (botId: string) => Promise<ThreadSnapshot>;
   openGroup: (groupId: string) => void;
-  setPanel: (panel: Panel) => void;
+  rightPanel: { panel: Panel; setPanel: (panel: Panel) => void };
   onConnectApps?: () => void;
 }) {
   const { t } = useLingui();
@@ -171,6 +171,11 @@ export function useRoutineEditor({
     setEditingRoutine(routine);
     setRoutineDraft(routine ? draftStateFromRoutine(routine) : emptyRoutineDraftState());
     setRevealedWebhookSecrets({});
+  }
+  /** Follows a link to a routine; one already open keeps its unsaved edits. */
+  function editRoutine(routine: Routine) {
+    if (panel === "routine" && editingRoutine?.id === routine.id) return;
+    restoreRoutine(routine);
   }
   function startRoutine(routine?: Routine, turnOn?: boolean) {
     restoreRoutine(routine ?? null);
@@ -513,7 +518,7 @@ export function useRoutineEditor({
     deleteDialogProps,
     editingRoutine,
     restoreRoutine,
-    editRoutine: restoreRoutine,
+    editRoutine,
     startRoutine,
     runFromList: runningRoutine
       ? undefined

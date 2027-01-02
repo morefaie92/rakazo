@@ -826,6 +826,7 @@ describe("threadSnapshot", () => {
       trigger: "user",
       modelProvider: "openrouter",
       modelId: "openrouter/unknown",
+      modelPinned: true,
       error: "Provider is not configured: openrouter",
       startedAt: null,
       completedAt: new Date("2026-08-23T00:00:01.000Z"),
@@ -874,6 +875,7 @@ describe("threadSnapshot", () => {
         id: "run-failed",
         status: "failed",
         error: "Provider is not configured: openrouter",
+        modelPinned: true,
       }),
     );
     expect(findManyEvents).not.toHaveBeenCalled();

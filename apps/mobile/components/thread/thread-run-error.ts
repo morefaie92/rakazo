@@ -49,11 +49,13 @@ export function useThreadRunError(
   const me = useQuery({ ...rpcQuery("me"), enabled: hasBotFailure }, queryClient).data;
   const activeBot = botId ? bots?.find((bot) => bot.id === botId) : undefined;
   const activeModelKey = thread.groupId ? "" : effectiveBotModelKey(activeBot, me);
+  // The phone cannot change a routine's own model, and the bot's would not help it.
+  const routineModel = run?.modelPinned === true;
   useDismissOnModelChange({
     botId: thread.groupId ? undefined : botId,
     runId: failedRunId ?? null,
     modelKey: activeModelKey,
-    shouldDismiss: Boolean(classified && runErrorOffersModelFallback(classified)),
+    shouldDismiss: Boolean(!routineModel && classified && runErrorOffersModelFallback(classified)),
     onDismiss: () => {
       if (failedRunId) setHiddenRunId(failedRunId);
     },
@@ -91,7 +93,9 @@ export function useThreadRunError(
     ? billing?.canManage && webCheckout
       ? (hoursOut?.action ?? null)
       : null
-    : normalizedRunError && !signIn.renewed
+    : normalizedRunError &&
+        !signIn.renewed &&
+        !(routineModel && normalizedRunError.recovery === "model")
       ? runErrorActionLabel(normalizedRunError, activeCredential?.authKind)
       : null;
   const runBotId = run?.botId ?? botId;
