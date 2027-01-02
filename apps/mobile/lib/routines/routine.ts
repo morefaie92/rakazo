@@ -52,6 +52,8 @@ export function routineTriggerNames(routine: Routine): string[] {
     ...named(["webhookEnabled", "githubEnabled", "messageProvider"]),
     ...(routine.emailSenders ? [narrowed(t`When an email arrives`, "email")] : []),
     ...named(["watch"]),
+    ...(routine.subscriptions?.some(({ kind }) => kind === "event") ? [t`Space event`] : []),
+    ...(routine.subscriptions?.some(({ kind }) => kind === "app") ? [t`App event`] : []),
   ];
 }
 

@@ -20,10 +20,17 @@ import {
   Mail,
   MessageSquare,
   Play,
+  Plug,
   Plus,
+  Radio,
   Repeat,
 } from "lucide-react";
 import { OwnerLabel } from "./routine-editor/access-note";
+
+/** Space and app events have no column of their own on the routine. */
+function subscribes(routine: Routine, kind: "event" | "app"): boolean {
+  return routine.subscriptions?.some((subscription) => subscription.kind === kind) ?? false;
+}
 
 export function routineTriggerSummary(
   routine: Routine,
@@ -47,6 +54,8 @@ export function routineTriggerSummary(
   if (routine.emailSenders) event(t({ message: "Email", context: "routine trigger" }), "email");
   if (routine.webhookEnabled) event(t`When a webhook fires`, "webhook");
   if (routine.githubEnabled) event(t`Git event`, "git");
+  if (subscribes(routine, "event")) parts.push(t`Space event`);
+  if (subscribes(routine, "app")) parts.push(t`App event`);
   return parts.length > 0 ? parts.join(", ") : t`No trigger`;
 }
 
@@ -58,6 +67,8 @@ function routineTriggerIcon(routine: Routine): LucideIcon {
   if (routine.emailSenders) return Mail;
   if (routine.webhookEnabled) return Globe;
   if (routine.githubEnabled) return GitBranch;
+  if (subscribes(routine, "event")) return Radio;
+  if (subscribes(routine, "app")) return Plug;
   return Clock;
 }
 

@@ -166,6 +166,24 @@ it("says until when a routine ends", () => {
   );
 });
 
+it.each([
+  [{ kind: "event" as const, topic: "orders.created" }, "Space event"],
+  [
+    {
+      kind: "app" as const,
+      provider: "composio",
+      app: "github",
+      event: "issue",
+      accountId: "account-1",
+    },
+    "App event",
+  ],
+])("names the trigger of a routine that only starts on %o", (subscription, name) => {
+  expect(routineTriggerSummary({ ...routine(1), crons: [], subscriptions: [subscription] })).toBe(
+    name,
+  );
+});
+
 it("says what each event trigger waits for", () => {
   expect(
     routineTriggerSummary({

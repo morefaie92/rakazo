@@ -65,6 +65,21 @@ describe("routineTriggerRows", () => {
     ).toEqual(['Webhook with "invoice" or "past due"; data.status has "open"', "Git event"]);
   });
 
+  it("names Space and app events once each", () => {
+    expect(
+      routineTriggerRows(
+        routine({
+          subscriptions: [
+            { kind: "app", provider: "composio", app: "github", event: "issue", accountId: "a-1" },
+            { kind: "event", topic: "orders.created" },
+            { kind: "event", topic: "orders.paid" },
+          ],
+        }),
+        "UTC",
+      ),
+    ).toEqual(["Space event", "App event"]);
+  });
+
   it("names the routine's zone on schedules when it isn't the device's", () => {
     expect(
       routineTriggerRows(routine({ crons: ["0 9 * * 1"], timezone: "Europe/Berlin" }), "UTC"),
