@@ -86,7 +86,7 @@ export function MailThreadList({
   }
 
   return (
-    <ul className="divide-y divide-border">
+    <ul className="@container divide-y divide-border">
       {threads.map((item, idx) => {
         const selected = selectedThreadId === item.id;
         const focused = focusedIndex === idx;
@@ -102,7 +102,7 @@ export function MailThreadList({
               onClick={() => onSelectThread(item, idx)}
               className={`flex w-full text-start ${
                 layoutMode === "list"
-                  ? "items-center gap-3 px-4 py-2.5"
+                  ? "items-center gap-3 px-4 py-2.5 @max-lg:flex-wrap @max-lg:gap-y-0.5"
                   : "flex-col gap-1 px-4 py-3"
               }`}
             >
@@ -120,7 +120,7 @@ export function MailThreadList({
                     </span>
                   ) : null}
                   <span
-                    className={`w-44 shrink-0 truncate text-body-sm ${
+                    className={`w-44 shrink-0 truncate text-body-sm @max-lg:flex-1 ${
                       item.unread
                         ? "font-semibold text-foreground"
                         : "font-medium text-foreground/85"
@@ -128,9 +128,9 @@ export function MailThreadList({
                   >
                     {item.fromName || item.fromAddress}
                   </span>
-                  <div className="flex min-w-0 flex-1 items-baseline gap-2">
+                  <div className="flex min-w-0 flex-1 items-baseline gap-2 @max-lg:order-last @max-lg:basis-full @max-lg:ps-5">
                     <span
-                      className={`max-w-[45%] shrink-0 truncate text-body-sm ${
+                      className={`max-w-[45%] shrink-0 truncate text-body-sm @max-lg:max-w-full ${
                         item.unread ? "font-semibold text-foreground" : "text-foreground"
                       }`}
                     >
@@ -165,7 +165,7 @@ export function MailThreadList({
                       {item.messageCount}
                     </span>
                   ) : null}
-                  <span className="w-16 shrink-0 text-end text-caption tabular-nums text-muted-foreground group-hover:invisible group-has-focus-visible:invisible">
+                  <span className="w-16 shrink-0 text-end text-caption tabular-nums text-muted-foreground group-hover:invisible group-has-focus-visible:invisible @max-lg:w-auto @max-lg:min-w-16">
                     {formatMailTimestamp(item.lastMessageAt)}
                   </span>
                 </>
@@ -232,7 +232,7 @@ export function MailThreadList({
             </button>
 
             {layoutMode === "list" ? (
-              <div className="pointer-events-none absolute end-3 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-has-focus-visible:pointer-events-auto group-has-focus-visible:opacity-100">
+              <div className="pointer-events-none absolute end-3 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-has-focus-visible:pointer-events-auto group-has-focus-visible:opacity-100 @max-lg:top-1.5 @max-lg:translate-y-0">
                 <IconTooltip label={item.archived ? t`Move to inbox (e)` : t`Archive (e)`}>
                   <Button
                     variant="ghost"
