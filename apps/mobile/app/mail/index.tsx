@@ -398,13 +398,24 @@ export default function MailScreen() {
               {detail.messages.map((message) => (
                 <View key={message.id} style={styles.messageCard}>
                   <View style={styles.rowBetween}>
-                    <Text style={styles.senderName} numberOfLines={1}>
-                      {message.fromName || message.fromAddress}
-                    </Text>
+                    <View style={styles.senderWrap}>
+                      <Text
+                        style={styles.senderName}
+                        numberOfLines={message.fromName ? 1 : undefined}
+                      >
+                        {message.fromName || message.fromAddress}
+                      </Text>
+                      {!message.sent && !message.verified ? (
+                        <Text style={styles.badge}>{t`Unverified`}</Text>
+                      ) : null}
+                    </View>
                     <Text style={styles.timestamp}>
                       {formatMailTimestamp(message.receivedAt, "compact")}
                     </Text>
                   </View>
+                  {message.fromName ? (
+                    <Text style={styles.recipients}>{message.fromAddress}</Text>
+                  ) : null}
                   <Text style={styles.recipients} numberOfLines={1}>
                     {`${t`To:`} ${message.to.join(", ")}`}
                   </Text>
@@ -529,6 +540,16 @@ function createStyles() {
     unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: native.label },
     senderName: { fontSize: 15, fontWeight: "500", color: native.label, flexShrink: 1 },
     unreadText: { fontWeight: "700" },
+    badge: {
+      fontSize: 11,
+      fontWeight: "600",
+      color: native.secondaryLabel,
+      backgroundColor: native.fill,
+      borderRadius: 6,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      overflow: "hidden",
+    },
     timestamp: { fontSize: 12, color: native.secondaryLabel },
     subjectLine: { fontSize: 14, color: native.label },
     snippet: { fontSize: 13, color: native.secondaryLabel },
