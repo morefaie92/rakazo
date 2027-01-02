@@ -10,6 +10,14 @@ function escapeHtml(text: string): string {
     .replaceAll("'", "&#39;");
 }
 
+// The frame and the hidden copy that gives it its height must wrap text alike.
+const TYPE = {
+  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  fontSize: 14,
+  lineHeight: 1.55,
+  overflowWrap: "anywhere",
+} as const;
+
 // Finds links before escaping, so the punctuation around a link never becomes part of it.
 function textToHtml(text: string): string {
   return urlLinkParts(text)
@@ -37,11 +45,11 @@ function buildSrcDoc(text: string, html?: string | null, dark?: boolean): string
     margin: 0;
     padding: 0;
     background: transparent;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-size: 14px;
-    line-height: 1.55;
+    font-family: ${TYPE.fontFamily};
+    font-size: ${TYPE.fontSize}px;
+    line-height: ${TYPE.lineHeight};
     color: CanvasText;
-    overflow-wrap: anywhere;
+    overflow-wrap: ${TYPE.overflowWrap};
   }
   .plain { white-space: pre-wrap; }
   a { color: LinkText; text-decoration: underline; text-underline-offset: 2px; }
@@ -56,14 +64,6 @@ function buildSrcDoc(text: string, html?: string | null, dark?: boolean): string
 </head>
 <body>${body}</body>
 </html>`;
-}
-
-function estimateFrameHeight(text: string, html?: string | null): number {
-  if (html) return 420;
-  const lines = text
-    .split("\n")
-    .reduce((total, line) => total + Math.max(1, Math.ceil(line.length / 84)), 0);
-  return Math.min(Math.max(lines * 22 + 16, 48), 520);
 }
 
 /**
@@ -84,16 +84,26 @@ export function EmailBodyFrame({
       ? document.documentElement.classList.contains("dark")
       : undefined;
   const srcDoc = useMemo(() => buildSrcDoc(text, html, isDark), [text, html, isDark]);
-  const height = useMemo(() => estimateFrameHeight(text, html), [text, html]);
 
   return (
-    <iframe
-      title={title}
-      srcDoc={srcDoc}
-      sandbox="allow-popups allow-popups-to-escape-sandbox"
-      referrerPolicy="no-referrer"
-      style={{ height }}
-      className="w-full border-0 bg-transparent"
-    />
+    <div className="relative">
+      {/* Nothing can measure the frame, which runs no scripts, so a hidden copy of the text sizes
+          the box. It takes the frame's weight and tab width, not the app's. */}
+      <div
+        aria-hidden="true"
+        className="invisible max-h-[520px] min-h-12 overflow-hidden pb-1 whitespace-pre-wrap"
+        style={html ? { height: 420 } : { ...TYPE, fontWeight: 400, tabSize: 8 }}
+      >
+        {/* Line endings as the frame's HTML parser reads them. */}
+        {html ? null : text.replaceAll(/\r\n?/g, "\n")}
+      </div>
+      <iframe
+        title={title}
+        srcDoc={srcDoc}
+        sandbox="allow-popups allow-popups-to-escape-sandbox"
+        referrerPolicy="no-referrer"
+        className="absolute inset-0 size-full border-0 bg-transparent"
+      />
+    </div>
   );
 }
