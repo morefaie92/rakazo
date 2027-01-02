@@ -272,7 +272,7 @@ describe("Telegram authenticated linking destination", () => {
   });
 });
 
-describe("Telegram commands", () => {
+describe("Telegram inbound messages", () => {
   /** The events one message posted to the webhook brings in. */
   async function receive(message: Record<string, unknown>): Promise<MessagingInboundEvent[]> {
     const { surface } = createSurface();
@@ -342,6 +342,24 @@ describe("Telegram commands", () => {
 
   it("leaves a bare /start unanswered", async () => {
     expect(await receive({ text: "/start", entities: command(6) })).toEqual([]);
+  });
+
+  const bold = (offset: number, length: number) => ({ type: "bold", offset, length });
+  const italic = (offset: number, length: number) => ({ type: "italic", offset, length });
+  const link = (offset: number, length: number) => ({
+    type: "text_link",
+    offset,
+    length,
+    url: "https://example.com/post",
+  });
+
+  it.each([
+    ["Headline", [bold(0, 8), link(0, 8)], "Headline (https://example.com/post)"],
+    ["See the docs now", [bold(0, 16), link(8, 4)], "See the docs (https://example.com/post) now"],
+    ["Important", [bold(0, 9), italic(0, 9)], "***Important***"],
+    ["🎉 Headline", [bold(3, 8), link(3, 8)], "🎉 Headline (https://example.com/post)"],
+  ])("delivers %s whole when its formatting is nested", async (text, entities, content) => {
+    expect(await receive({ text, entities })).toMatchObject([{ content }]);
   });
 });
 

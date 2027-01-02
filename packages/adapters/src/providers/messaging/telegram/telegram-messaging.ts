@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
-import { TelegramAdapter, TelegramFormatConverter } from "@chat-adapter/telegram";
+import type { TelegramMessage } from "@chat-adapter/telegram";
+import {
+  applyTelegramEntities,
+  TelegramAdapter,
+  TelegramFormatConverter,
+} from "@chat-adapter/telegram";
 import type { MessagingOutbound } from "@rakazo/adapter-kit";
 import { asRecord, deadlineSignal, withAbort } from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
@@ -199,6 +204,39 @@ export function telegramFallbackText(
   return plainText.trim() ? plainText : markdown;
 }
 
+/**
+ * The Markdown for a received message's entities. The SDK adds every entity's marks at offsets
+ * into the original text, which cuts through one that sits inside another, so each outer entity
+ * is marked here around its already marked contents.
+ */
+function telegramEntityText(
+  text: string,
+  entities: NonNullable<TelegramMessage["entities"]>,
+): string {
+  let result = "";
+  let done = 0;
+  // Outer entities first; those inside one are written with it.
+  for (const entity of entities.toSorted((a, b) => a.offset - b.offset || b.length - a.length)) {
+    if (entity.offset < done) continue;
+    const end = entity.offset + entity.length;
+    // Code keeps its text as written.
+    const inner = ["code", "pre"].includes(entity.type)
+      ? []
+      : entities
+          .filter(
+            (e) =>
+              e.type !== entity.type && e.offset >= entity.offset && e.offset + e.length <= end,
+          )
+          .map((e) => ({ ...e, offset: e.offset - entity.offset }));
+    const body = telegramEntityText(text.slice(entity.offset, end), inner);
+    result +=
+      text.slice(done, entity.offset) +
+      applyTelegramEntities(body, [{ ...entity, offset: 0, length: body.length }]);
+    done = end;
+  }
+  return result + text.slice(done);
+}
+
 /** Authenticated linking identity and plain-text rendering absent from the SDK surface. */
 class TelegramAdapterWithLinkAddresses extends TelegramAdapter {
   verifiedLinkAddress: string | undefined;
@@ -293,6 +331,20 @@ class TelegramAdapterWithLinkAddresses extends TelegramAdapter {
       }
       throw error;
     }
+  }
+
+  protected override parseTelegramMessage(
+    ...[raw, threadId, content]: Parameters<TelegramAdapter["parseTelegramMessage"]>
+  ): ReturnType<TelegramAdapter["parseTelegramMessage"]> {
+    const message = super.parseTelegramMessage(raw, threadId, content);
+    const source = raw.text ?? raw.caption;
+    if (content || !source) return message;
+    const marked = telegramEntityText(source, raw.entities ?? raw.caption_entities ?? []);
+    if (marked !== message.text) {
+      message.text = marked;
+      message.formatted = this.formatConverter.parseIncoming(marked).formatted;
+    }
+    return message;
   }
 
   protected override renderPlainTextMessage(
