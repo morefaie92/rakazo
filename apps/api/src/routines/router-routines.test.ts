@@ -1028,7 +1028,12 @@ describe("routine watch creation boundaries", () => {
 });
 
 describe("creator-only inbound event triggers", () => {
-  function fixture(botOwner: string, caller: string, routineOwner = caller) {
+  function fixture(
+    botOwner: string,
+    caller: string,
+    routineOwner = caller,
+    options: { appTriggers?: object; subscriptions?: object[] } = {},
+  ) {
     const saved = (data: Record<string, unknown>) => ({
       id: "routine-1",
       spaceId: "space-1",
@@ -1059,9 +1064,16 @@ describe("creator-only inbound event triggers", () => {
     });
     const create = vi.fn(async ({ data }: { data: Record<string, unknown> }) => saved(data));
     const update = vi.fn(async ({ data }: { data: Record<string, unknown> }) => saved(data));
-    const existing = saved({ crons: ["0 9 * * *"] });
+    const existing = saved({
+      crons: ["0 9 * * *"],
+      subscriptions: options.subscriptions,
+    });
     const deps = {
+      appTriggers: options.appTriggers,
       prisma: {
+        externalTriggerAccount: {
+          findMany: vi.fn(async () => [{ id: "account-1", provider: "example", app: "code" }]),
+        },
         spaceMember: { findMany: vi.fn(async () => []) },
         bot: {
           findFirst: vi.fn(async () => ({
@@ -1135,6 +1147,51 @@ describe("creator-only inbound event triggers", () => {
       expect(creator.update).toHaveBeenCalledOnce();
     },
   );
+
+  it("refuses a new app event with a blank required setting, not one already saved", async () => {
+    const app = {
+      kind: "app" as const,
+      provider: "example",
+      app: "code",
+      event: "pushed",
+      accountId: "account-1",
+    };
+    const appTriggers = {
+      getProvider: () => ({}),
+      missingSetting: async (_actor: unknown, subs: { config?: { owner?: string } }[]) =>
+        subs.some((sub) => !sub.config?.owner) ? { label: "Owner" } : undefined,
+      reconcileForOwner: vi.fn(async () => undefined),
+    };
+    const creator = fixture("user-1", "user-1", "user-1", {
+      appTriggers,
+      subscriptions: [{ ...app, config: {} }],
+    });
+    const create = (subscription: typeof app & { config?: Record<string, unknown> }) =>
+      creator.client.routines.create({
+        botId: "bot-1",
+        name: "Inbound",
+        prompt: "Handle event.",
+        crons: [],
+        timezone: "UTC",
+        subscriptions: [subscription],
+      });
+
+    await expect(create(app)).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: 'Fill in "Owner" for this app event.',
+    });
+    expect(creator.create).not.toHaveBeenCalled();
+    await create({ ...app, config: { owner: "alice" } });
+    expect(creator.create).toHaveBeenCalledOnce();
+
+    const update = (subscriptions: Array<typeof app | { kind: "webhook" }>) =>
+      creator.client.routines.update({ routineId: "routine-1", subscriptions });
+    await update([app, { kind: "webhook" }]);
+    await expect(update([{ ...app, event: "merged" }])).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+    expect(creator.update).toHaveBeenCalledOnce();
+  });
 
   it("reports canUseInboundTriggers from bot ownership independently of routine editability", async () => {
     const legacyMemberRow = {

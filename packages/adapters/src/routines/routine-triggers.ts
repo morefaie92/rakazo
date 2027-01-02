@@ -37,6 +37,7 @@ import { mintToken } from "@rakazo/core/node/opaque-token";
 import type { PrismaClient } from "@rakazo/db";
 import { JsonColumnMismatchError, readJsonColumn, reportJsonColumnOnce } from "@rakazo/db";
 import { persistPreparedSecret } from "../secrets/secret-persistence.js";
+import type { AppTriggerService } from "../triggers/app-triggers.js";
 
 type RoutineCreated = Extract<AnalyticsEvent, { name: "routine_created" }>;
 
@@ -536,7 +537,9 @@ export async function resolveRoutineEvents(
   deps: {
     prisma: PrismaClient;
     inboundEmailDomain?: string | undefined;
-    appTriggers?: { getProvider(id: string): unknown };
+    appTriggers?: { getProvider(id: string): unknown } & Partial<
+      Pick<AppTriggerService, "missingSetting">
+    >;
   },
   bot: { id: string; userId: string; spaceId?: string },
   userId: string,
@@ -611,6 +614,9 @@ export async function resolveRoutineEvents(
       error: combined.error.issues[0]?.message ?? "Too many event subscriptions.",
     };
   }
+  const actor = { spaceId: bot.spaceId ?? "", userId };
+  const setting = await deps.appTriggers?.missingSetting?.(actor, appEvents);
+  if (setting) return { error: `App event ${setting.event} needs config.${setting.name}.` };
   return { ok: true, events: combined.data };
 }
 

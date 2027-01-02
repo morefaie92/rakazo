@@ -11,8 +11,9 @@ import {
   appTriggerConfigHash,
   RoutineSubscriptionsSchema,
 } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
+import { ClientError, deadlineSignal, withAbort } from "@rakazo/core";
 import { deriveKey, signedToken } from "@rakazo/core/node/signed-token";
+import { triggerConfigFields } from "@rakazo/core/routine-presets";
 import type { Prisma, PrismaClient } from "@rakazo/db";
 import { isSpaceMember, readJsonColumn, runAsSystem, runAsTenant } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
@@ -35,6 +36,8 @@ const oauthStates = (encryptionKey: string) =>
     (state) => state.exp,
   );
 const RENEW_BEFORE_MS = 24 * 60 * 60 * 1000;
+/** How long a save waits for providers to say which settings its app events need. */
+const SETTINGS_CHECK_TIMEOUT_MS = 10_000;
 
 function secretContext(spaceId: string, userId: string): AdapterContext {
   return {
@@ -98,6 +101,38 @@ export class AppTriggerService {
 
   getProvider(providerId: string): AppTriggerProvider | undefined {
     return this.registry.get(providerId);
+  }
+
+  /**
+   * The first setting these app events require that their `config` leaves blank: the provider would
+   * refuse to subscribe, so the routine would never run. An event whose settings the provider does
+   * not give in time passes unchecked.
+   */
+  async missingSetting(
+    actor: { spaceId: string; userId: string },
+    subs: readonly Pick<AppTriggerRoutineSubscription, "provider" | "app" | "event" | "config">[],
+  ) {
+    const deadline = deadlineSignal(SETTINGS_CHECK_TIMEOUT_MS);
+    const missing = await Promise.all(
+      subs.map(async ({ provider, app, event, config }) => {
+        const found = await bestEffort(
+          `read app event settings (${provider}:${event})`,
+          withAbort(this.discoverTriggers(actor, { provider, app, event }), deadline),
+        );
+        const schema = found?.[0]?.configSchema;
+        const properties = schema?.properties as Record<string, { default?: unknown }> | undefined;
+        const setting = triggerConfigFields(schema).find(
+          ({ name, type, required }) =>
+            required &&
+            // A switch left alone stores nothing.
+            type !== "boolean" &&
+            properties?.[name]?.default === undefined &&
+            !String(config?.[name] ?? "").trim(),
+        );
+        return setting && { event, name: setting.name, label: setting.label };
+      }),
+    );
+    return missing.find(Boolean);
   }
 
   /**

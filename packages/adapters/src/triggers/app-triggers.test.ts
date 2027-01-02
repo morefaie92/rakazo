@@ -389,4 +389,38 @@ describe("AppTriggerService", () => {
       }),
     ).rejects.toThrow("Invalid or expired authorization state.");
   });
+
+  it("names the required setting an app event leaves blank", async () => {
+    const configSchema = {
+      type: "object",
+      properties: {
+        label: { type: "string" },
+        folder: { type: "string", default: "inbox" },
+        unread: { type: "boolean" },
+        owner: { type: "string", title: "Owner" },
+      },
+      required: ["folder", "unread", "owner"],
+    };
+    const registry = new AppTriggerRegistry().register(
+      fakeProvider({
+        listTriggers: () => [{ app: "gmail", event: "filed", label: "Filed", configSchema }],
+      }),
+    );
+    const service = new AppTriggerService({} as PrismaClient, registry, {
+      encryptionKey: KEY,
+      apiOrigin: "https://api.example.test",
+    });
+    const missing = (event: string, config?: Record<string, unknown>) =>
+      service.missingSetting({ spaceId: "space-1", userId: "user-1" }, [
+        { provider: "gmail", app: "gmail", event, ...(config ? { config } : {}) },
+      ]);
+
+    expect(await missing("filed")).toEqual({ event: "filed", name: "owner", label: "Owner" });
+    expect(await missing("filed", { owner: "  " })).toMatchObject({ name: "owner" });
+    expect(await missing("filed", { owner: "alice" })).toBeUndefined();
+    // Without a schema there is nothing to check, and a slow provider does not hold up the save.
+    expect(await missing("unknown")).toBeUndefined();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(AbortSignal.abort());
+    expect(await missing("filed")).toBeUndefined();
+  });
 });

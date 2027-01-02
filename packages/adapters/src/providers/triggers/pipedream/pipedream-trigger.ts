@@ -23,6 +23,8 @@ const API_BASE = "https://api.pipedream.com";
 const REQUEST_TIMEOUT_MS = 30_000;
 const MAX_PIPEDREAM_RESPONSE_BYTES = 1_000_000;
 const NON_USER_CONFIGURABLE_PROP_TYPES = new Set(["app", "$.interface.db"]);
+/** Only these, and lists of them, are values to give. The rest (db, timer, alert, ...) are not. */
+const VALUE_PROP_TYPES = new Set(["string", "integer", "boolean", "object"]);
 
 interface PipedreamTriggerConfig {
   clientId: string;
@@ -72,6 +74,10 @@ interface PipedreamTriggerComponent {
     label?: string;
     description?: string;
     optional?: boolean;
+    default?: unknown;
+    hidden?: boolean;
+    disabled?: boolean;
+    readOnly?: boolean;
   }>;
 }
 
@@ -126,7 +132,12 @@ function configurablePropsToSchema(
       type,
       ...(description ? { description } : {}),
     };
-    if (!prop.optional) required.push(prop.name);
+    const askedOfUser =
+      VALUE_PROP_TYPES.has((prop.type ?? "string").replace("[]", "")) &&
+      !prop.hidden &&
+      !prop.disabled &&
+      !prop.readOnly;
+    if (askedOfUser && !prop.optional && prop.default == null) required.push(prop.name);
   }
   if (Object.keys(properties).length === 0) return undefined;
   return {

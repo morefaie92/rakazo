@@ -127,6 +127,7 @@ async function assertAppTriggerSubscriptions(
   deps: RouterContext["deps"],
   actor: Actor,
   subscriptions: readonly RoutineSubscription[] | undefined,
+  saved: readonly RoutineSubscription[] = [],
 ): Promise<void> {
   const appSubs = subscriptions?.filter((sub) => sub.kind === "app") ?? [];
   if (appSubs.length === 0) return;
@@ -146,6 +147,16 @@ async function assertAppTriggerSubscriptions(
     if (!account || account.provider !== sub.provider || account.app !== sub.app) {
       throw new ClientError("BAD_REQUEST", "Connected trigger account not found for this app.");
     }
+  }
+  // Clients resend saved events they may not be able to edit, so only new or changed ones count.
+  // A saved event with empty settings comes back with none.
+  const key = (sub: RoutineSubscription) =>
+    stableStringify(sub.kind === "app" ? { ...sub, config: sub.config ?? {} } : sub);
+  const unchanged = new Set(saved.map(key));
+  const edited = appSubs.filter((sub) => !unchanged.has(key(sub)));
+  const setting = await deps.appTriggers?.missingSetting(actor, edited);
+  if (setting) {
+    throw new ClientError("BAD_REQUEST", `Fill in "${setting.label}" for this app event.`);
   }
 }
 
@@ -534,7 +545,12 @@ export function routinesRoutes(ctx: RouterContext) {
           await assertEmailTrigger(deps.prisma, deps.env.inboundEmailDomain, bot.id);
         }
         if (input.subscriptions !== undefined) {
-          await assertAppTriggerSubscriptions(deps, context.actor, input.subscriptions);
+          await assertAppTriggerSubscriptions(
+            deps,
+            context.actor,
+            input.subscriptions,
+            existingSubscriptions,
+          );
         }
         const modelProvider =
           input.modelProvider === undefined ? existing.modelProvider : input.modelProvider;

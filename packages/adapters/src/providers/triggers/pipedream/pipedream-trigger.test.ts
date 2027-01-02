@@ -134,6 +134,28 @@ describe("PipedreamTriggerProvider", () => {
     });
   });
 
+  it("requires only the settings someone has to give", async () => {
+    const client = fakeClient({
+      getComponent: vi.fn(async (key) => ({
+        key,
+        configurable_props: [
+          { name: "repoFullname", type: "string" },
+          { name: "labels", type: "string[]" },
+          { name: "db", type: "$.service.db" },
+          { name: "timer", type: "$.interface.timer", default: { intervalSeconds: 900 } },
+          { name: "http", type: "$.interface.http" },
+          { name: "notice", type: "alert" },
+          { name: "drive", type: "string", default: "My Drive" },
+          { name: "topic", type: "string", hidden: true },
+        ],
+      })),
+    });
+    const provider = new PipedreamTriggerProvider(CONFIG, client);
+
+    const trigger = await provider.getTriggerType("github-new-commit");
+    expect(trigger?.configSchema?.required).toEqual(["repoFullname", "labels"]);
+  });
+
   it("verifies HMAC signatures and routes to the matching deployed trigger configHash", async () => {
     const provider = new PipedreamTriggerProvider(CONFIG, fakeClient());
     const body = JSON.stringify({

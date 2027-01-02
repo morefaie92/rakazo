@@ -230,6 +230,26 @@ describe("resolveRoutineEvents", () => {
     ).toEqual({ error: "This bot is not connected to a chat app. The user connects one first." });
   });
 
+  it("refuses an app event that leaves a required setting blank", async () => {
+    const sub = {
+      kind: "app" as const,
+      provider: "example",
+      app: "code",
+      event: "pushed",
+      accountId: "account-1",
+    };
+    const appTriggers = {
+      getProvider: () => ({}),
+      missingSetting: async () => ({ event: "pushed", name: "owner", label: "Owner" }),
+    };
+    expect(
+      await resolveRoutineEvents({ prisma: triggerPrisma(), appTriggers }, bot, "owner-1", {
+        ...none,
+        appEvents: [sub],
+      }),
+    ).toEqual({ error: "App event pushed needs config.owner." });
+  });
+
   it("needs a server that receives mail and a bot address for email", async () => {
     const email = { ...none, email: "owner" as const };
     expect(
