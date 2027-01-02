@@ -312,7 +312,7 @@ function isProtectedSummaryOrRecall(message: Message): boolean {
 
 // Reconstruct only from this run's authorized messages. A changed tool, instruction,
 // redaction, history boundary or route invalidates the hint across workers.
-export function warmHistory(
+function warmHistory(
   request: AgentRunRequest,
   ctx: Context,
   model: Model<Api>,
@@ -612,4 +612,29 @@ export function warmHistory(
       truncatedToolResults: prior.shortened.length,
     },
   };
+}
+
+/**
+ * `warmHistory`, for a resume whose saved prompt the provider counted below its estimate. The raw
+ * estimate may then shorten a result that fits, so first try a window larger by the difference.
+ */
+export function reuseHistory(
+  request: AgentRunRequest,
+  ctx: Context,
+  model: Model<Api>,
+  built: Prepared,
+  options: Parameters<typeof warmHistory>[4] & { rebuildWider(extraTokens: number): Prepared },
+): Prepared | TurnDiagnostic {
+  const saved = options.checkpointProof?.overestimate ?? 0;
+  if (request.turnCheckpoint && request.model.contextTrimPercent !== undefined && saved > 0) {
+    const wider = warmHistory(request, ctx, model, options.rebuildWider(saved), options);
+    // The count holds only for the whole saved prompt. An unchanged one has no size check yet.
+    if (
+      !("reason" in wider) &&
+      wider.overestimate === saved &&
+      options.measure(ctx, wider.context.messages).tokens - saved <= options.available
+    )
+      return wider;
+  }
+  return warmHistory(request, ctx, model, built, options);
 }

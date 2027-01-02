@@ -1390,6 +1390,36 @@ describe("a model with its own trim point", () => {
       run.act(sent, "a", "7".repeat(150_000));
       expect(JSON.stringify(run.send())).toContain("7".repeat(150_000));
     });
+
+    it("keeps an unread result whole on resume when the count shows it fits", () => {
+      const small = (turnCheckpoint?: string) => {
+        const input = custom(80, "4".repeat(23_000));
+        input.model.contextWindow = 32_000;
+        return { ...input, turnCheckpoint };
+      };
+      const run = driver(small());
+      const sent = run.policy.prepareContext({ ...run.state, messages: [...run.messages] }, model);
+      run.policy.onUsage(counted(Math.round(size(sent) * 0.74)));
+      const proof = run.policy.checkpointProof()!;
+      const result = "7".repeat(7_000);
+      run.act(sent, "a", result);
+      const turnCheckpoint = serializeTurnCheckpoint({
+        version: 1,
+        provider: model.provider,
+        model: model.id,
+        systemPrompt: run.state.systemPrompt,
+        pendingToolCallId: "a",
+        messages: [...sent.messages, ...run.messages.slice(-2)],
+        cacheProof: proof,
+      });
+      const restored = restoreTurnCheckpoint(turnCheckpoint, model);
+      const policy = createRuntimeContextPolicy(small(turnCheckpoint), undefined, {
+        checkpointProof: restored.cacheProof,
+      });
+      const next = policy.prepareContext({ ...run.state, messages: restored.messages }, model);
+      expect(JSON.stringify(next)).toContain(result);
+      expect(extendsPrevious(sent, next)).toBe(true);
+    });
   });
 
   it("never runs past the window when the provider counts more than estimated", () => {

@@ -59,8 +59,8 @@ import {
   REBUILD_MAX_STALE_IMAGES,
   REBUILD_MIN_SAVED_TOKENS,
   rebuildPaysOff,
+  reuseHistory,
   UNCACHED_REBUILD_MIN_SAVED_TOKENS,
-  warmHistory,
 } from "./turn-cache.js";
 
 /** Minimum whole-result window, unless the full model budget requires clipping. */
@@ -777,7 +777,7 @@ export function createRuntimeContextPolicy(
       const source = ctx.messages.map(hash);
       const previous = sent;
       if (!previous) {
-        const candidate = warmHistory(request, ctx, model, built, {
+        const candidate = reuseHistory(request, ctx, model, built, {
           checkpointProof: options.checkpointProof,
           head,
           available: trimAt,
@@ -785,6 +785,7 @@ export function createRuntimeContextPolicy(
           measure,
           recoveryNotice: options.toolResultRecoveryNotice,
           firstChange,
+          rebuildWider: (extra) => rebuild(ctx, model, reserve, windowOf(model) + extra),
         });
         if ("reason" in candidate) built.decision.turnReuse = candidate;
         else built = candidate;
