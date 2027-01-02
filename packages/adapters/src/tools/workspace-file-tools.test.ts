@@ -797,6 +797,31 @@ describe("renderPlotFromTool chart deduplication", () => {
     expect(messages).toHaveLength(2);
   });
 
+  it("saves which columns of a data file were dates", async () => {
+    const { deps, workspace, run, messages } = plotHarness();
+    const file = new TextEncoder().encode("day,total\n2027-01-05,3\n2027-01-06,4");
+    Object.assign(deps.sandbox, { readFile: async () => file });
+    const spec = { marks: [{ type: "dot", options: { x: "day", y: "total" } }] };
+    const args = { spec, data_path: "sales.csv" };
+    await renderPlotFromTool(deps, run, args, "exec-1", workspace, async (result) => result);
+    expect(messages[0]?.blocks[0]).toMatchObject({ kind: "chart", spec: { dateColumns: ["day"] } });
+  });
+
+  it("does not take date columns from the call", async () => {
+    const { deps, workspace, run, messages } = plotHarness();
+    const marks = [{ type: "dot" }];
+    const args = {
+      spec: { marks, dateColumns: ["0"] },
+      data: [
+        [1, 2],
+        [3, 4],
+      ],
+    };
+    await renderPlotFromTool(deps, run, args, "exec-1", workspace, async (result) => result);
+    expect(messages[0]?.blocks[0]).toMatchObject({ kind: "chart", data: args.data });
+    expect(messages[0]?.blocks[0]).toHaveProperty("spec", { marks });
+  });
+
   it("replaces an earlier chart in the same run when redrawn with the same title or path, while keeping distinct charts and replies separate", async () => {
     const { deps, workspace, run, messages, events, barSpec, rows } = plotHarness();
     const finish = async (result: unknown) => result;

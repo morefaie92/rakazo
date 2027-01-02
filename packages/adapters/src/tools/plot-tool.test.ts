@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import type { PlotSpec } from "./plot-tool.js";
 import {
   buildPlotParts,
+  drawFramedPlot,
   parsePlotData,
+  plotDateColumns,
   plotSvgToPng,
   renderPlotSpecToSvg,
   supportedPlotNames,
@@ -31,6 +33,40 @@ describe("render_plot", () => {
     // Plot draws the four corner arcs clockwise from the top left.
     const rounded = Array.from(path?.matchAll(/A([\d.]+),/g) ?? [], ([, r]) => Number(r) > 0);
     expect(rounded).toEqual([true, true, false, false]);
+  });
+
+  it("draws a saved chart's dates like the exported image", () => {
+    const rows = parsePlotData("sales.csv", "day,total\n2027-01-05,3\n2027-01-06,4");
+    const spec = { marks: [{ type: "dot", options: { x: "day", y: "total", fill: "day" } }] };
+    const saved = renderPlotSpecToSvg(
+      { ...spec, dateColumns: plotDateColumns(rows) },
+      JSON.parse(JSON.stringify(rows)),
+      dom(),
+    );
+    expect(saved).toBe(renderPlotSpecToSvg(spec, rows, dom()));
+    expect(saved).not.toContain("T00:00:00.000Z");
+  });
+
+  it("spells dates in legends and shortened axis names the way Plot does", () => {
+    const document = new JSDOM("<div></div><h1></h1><ul></ul>").window.document;
+    const element = document.querySelector("div")!;
+    const legend = document.querySelector("ul")!;
+    drawFramedPlot(
+      { element, title: document.querySelector("h1")!, legend },
+      {
+        color: { type: "categorical" },
+        dateColumns: ["day"],
+        marks: [{ type: "barY", options: { x: "day", y: "total", fill: "day" } }],
+      },
+      [
+        { day: "2027-01-05T00:00:00.000Z", total: 3 },
+        { day: "a name long enough to be shortened", total: 4 },
+      ],
+      640,
+    );
+    const ticks = element.querySelectorAll('[aria-label="x-axis tick label"] text');
+    expect(Array.from(ticks, (tick) => tick.textContent)).toContain("2027-01-05");
+    expect(Array.from(legend.children, (item) => item.textContent)).toContain("2027-01-05");
   });
 
   it("keeps explicit colours and distinct categories beyond the Page palette", () => {

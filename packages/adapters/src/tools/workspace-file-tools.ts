@@ -26,6 +26,7 @@ import type { PlotSpec } from "./plot-tool.js";
 import {
   assertPlotDataWithinLimits,
   parsePlotData,
+  plotDateColumns,
   plotSvgToPng,
   renderPlotSpecToSvg,
 } from "./plot-tool.js";
@@ -400,6 +401,9 @@ export async function renderPlotFromTool(
   if (args.help === true || !args.spec || typeof args.spec !== "object") {
     return { guide: PLOT_TOOL_GUIDE };
   }
+  const spec = { ...(args.spec as PlotSpec) };
+  // Read from the rows below, never taken from the call.
+  delete spec.dateColumns;
   // Data and spec mistakes are the model's to fix from the returned error;
   // everything else (reading the data file, rasterizing, attaching) is ours.
   let checkingSpec = false;
@@ -419,8 +423,8 @@ export async function renderPlotFromTool(
       rows = parsePlotData(dataPath, new TextDecoder().decode(bytes));
     }
     checkingSpec = true;
-    assertPlotDataWithinLimits(args.spec as PlotSpec, rows);
-    const svg = renderPlotSpecToSvg(args.spec as PlotSpec, rows, new JSDOM("").window.document);
+    assertPlotDataWithinLimits(spec, rows);
+    const svg = renderPlotSpecToSvg(spec, rows, new JSDOM("").window.document);
     checkingSpec = false;
     const png = await plotSvgToPng(svg);
     const explicitPath =
@@ -437,9 +441,11 @@ export async function renderPlotFromTool(
     );
     let attached = false;
     const chartName = path.posix.basename(outPath.replace(/\\/g, "/")) || "chart";
-    const chartRows = rows ?? (args.spec as { data?: unknown[] }).data ?? [];
-    const chartSpec = { ...(args.spec as Record<string, unknown>) };
+    const chartRows = rows ?? spec.data ?? [];
+    const chartSpec: Record<string, unknown> = { ...spec };
     delete chartSpec.data;
+    const dateColumns = Array.isArray(chartRows) ? plotDateColumns(chartRows) : [];
+    if (dateColumns.length) chartSpec.dateColumns = dateColumns;
     const chartTarget = {
       name: chartName,
       explicitName: explicitPath !== undefined,

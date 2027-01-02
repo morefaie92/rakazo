@@ -24,6 +24,8 @@ export type PlotSpec = {
   title?: string;
   /** Rows may also arrive nested in the spec; treated like top-level data. */
   data?: unknown[];
+  /** Columns of a saved chart's rows that were dates before JSON made them strings. */
+  dateColumns?: string[];
   width?: number;
   height?: number;
   marginLeft?: number;
@@ -396,6 +398,28 @@ function isPlainNumber(value: string): boolean {
   return trimmed !== "" && Number.isFinite(parsed) && String(parsed) === trimmed;
 }
 
+/** The columns that hold dates, to keep beside rows that are saved as JSON. */
+export function plotDateColumns(rows: unknown[]): string[] {
+  const dated = rows.flatMap((row) =>
+    Object.entries(row ?? {}).flatMap(([column, value]) => (value instanceof Date ? column : [])),
+  );
+  return [...new Set(dated)];
+}
+
+function restoreDates(rows: unknown[], columns: string[]): unknown[] {
+  return rows.map((row) => {
+    if (!row || typeof row !== "object") return row;
+    const out = { ...row } as Record<string, unknown>;
+    for (const column of columns) {
+      const value = out[column];
+      // Exactly what a Date becomes in JSON; the column may hold words as well.
+      if (typeof value === "string" && new Date(value).toJSON() === value)
+        out[column] = new Date(value);
+    }
+    return out;
+  });
+}
+
 /** Only supply defaults when the author has not chosen a colour or a data channel. */
 function markStyle(type: string, options: Record<string, unknown>) {
   const color = chartStyle.series[0];
@@ -588,11 +612,13 @@ export function buildPlotParts(
     title,
     marks,
     data: nestedData,
+    dateColumns,
     style: _style,
     className: _className,
     ...plotOptions
   } = boundPlotSpec(spec) as PlotSpec & { style?: unknown; className?: unknown };
-  const sharedData = data ?? (Array.isArray(nestedData) ? nestedData : undefined);
+  const rows = data ?? (Array.isArray(nestedData) ? nestedData : undefined);
+  const sharedData = rows && Array.isArray(dateColumns) ? restoreDates(rows, dateColumns) : rows;
   const normalizedData = new WeakMap<unknown[], unknown[]>();
   const normalizeData = (rows: unknown[]) => {
     const cached = normalizedData.get(rows);
@@ -728,7 +754,7 @@ function categoricalSwatches(scale: Plot.Scale | undefined): { label: string; co
   if (domain.length === 0 || domain.length > 12) return [];
   if (scale.type && scale.type !== "ordinal" && scale.type !== "categorical") return [];
   return domain
-    .map((value) => ({ label: String(value), color: String(scale.apply(value)) }))
+    .map((value) => ({ label: nameText(value), color: String(scale.apply(value)) }))
     .filter(({ color }) => !REMOTE_CSS_URL.test(color));
 }
 
@@ -752,8 +778,13 @@ const PLOT_MARGINS: Record<string, number> = {
   marginLeft: 40,
 };
 
+/** Plot's spelling of a date; String() gives a long one in the viewer's time zone. */
+function nameText(value: unknown): string {
+  return value instanceof Date ? Plot.formatIsoDate(value) : String(value);
+}
+
 function shortName(value: unknown) {
-  const name = String(value);
+  const name = nameText(value);
   return name.length > MAX_NAME_LENGTH ? `${name.slice(0, MAX_NAME_LENGTH - 1)}…` : name;
 }
 
