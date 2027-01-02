@@ -1652,6 +1652,7 @@ describe("run notification preference", () => {
             externalConversationId: true,
             externalConversation: { select: { workspaceId: true, userId: true } },
             memberUserId: true,
+            sideChatOfMessageId: true,
           },
         },
       },

@@ -7,6 +7,7 @@ export type NotificationRoute =
         spaceId?: string;
         name?: string;
         messageId?: string;
+        sideThreadId?: string;
       };
     }
   | {
@@ -26,7 +27,7 @@ export type ThreadSpaceRequest =
   | { action: "unavailable" };
 
 export function threadRouteId(name: string, params: Record<string, unknown>): string | undefined {
-  const ownerId = params.groupId ?? params.botId;
+  const ownerId = params.sideThreadId ?? params.groupId ?? params.botId;
   return typeof ownerId === "string" && ownerId ? JSON.stringify([name, ownerId]) : undefined;
 }
 
@@ -47,8 +48,8 @@ function notificationField(data: Record<string, unknown>, key: string): string |
 }
 
 /**
- * A bot and a group each have one thread. groupId wins when both are present
- * so a group run does not open that bot's direct chat.
+ * A bot and a group each have one chat; a bot also has side chats. groupId wins when both ids are
+ * present so a group run does not open that bot's direct chat.
  */
 export function notificationOpenTarget(data: unknown): NotificationRoute | null {
   if (!data || typeof data !== "object" || Array.isArray(data)) return null;
@@ -66,8 +67,12 @@ export function notificationOpenTarget(data: unknown): NotificationRoute | null 
   const groupId = notificationField(record, "groupId");
   if (groupId) return { pathname: "/group-thread", params: { groupId, ...shared } };
   const botId = notificationField(record, "botId");
-  if (botId) return { pathname: "/thread", params: { botId, ...shared } };
-  return null;
+  if (!botId) return null;
+  const sideThreadId = notificationField(record, "sideThreadId");
+  return {
+    pathname: "/thread",
+    params: { botId, ...shared, ...(sideThreadId ? { sideThreadId } : {}) },
+  };
 }
 
 export function notificationOpenTargetFromLink(url: string): NotificationRoute | null {
@@ -162,6 +167,8 @@ export function onNotificationThreadOpened(
 
 /** Notifies mounted thread views that a notification tap opened or revisited `target`. */
 export function notifyNotificationThreadOpened(target: NotificationRoute): void {
+  // A side chat's screen does not listen, and the bot's chat must not jump to its message.
+  if (target.pathname === "/thread" && target.params.sideThreadId) return;
   const opened: OpenedNotificationThread =
     target.pathname === "/group-thread"
       ? {

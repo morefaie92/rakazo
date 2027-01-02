@@ -28,4 +28,17 @@ describe("onNotificationThreadOpened", () => {
     notifyNotificationThreadOpened({ pathname: "/thread", params: { botId: "bot-2" } });
     expect(listener).toHaveBeenCalledTimes(3);
   });
+
+  it("leaves the bot's chat alone for a side chat's notification", () => {
+    const listener = vi.fn();
+    const unsubscribe = onNotificationThreadOpened(listener);
+
+    notifyNotificationThreadOpened({
+      pathname: "/thread",
+      params: { botId: "bot-1", sideThreadId: "side-1", messageId: "msg-1" },
+    });
+
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
 });

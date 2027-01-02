@@ -167,6 +167,8 @@ const RunActivityRowSchema = z.object({
   groupId: Id.nullable(),
   groupName: z.string().nullable(),
   threadId: Id,
+  /** Set to threadId when that is a side chat of the bot. */
+  sideThreadId: Id.optional(),
   status: RunStatus,
   trigger: RunTriggerSchema,
   browserEgressRoute: z.enum(["desktop", "proxy", "cloud"]).optional(),

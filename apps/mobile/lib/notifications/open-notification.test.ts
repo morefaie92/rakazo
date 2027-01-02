@@ -223,6 +223,30 @@ describe("opening a notification tap", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
+  it("never turns the open chat into a side chat of that bot, or back", async () => {
+    vi.mocked(snapshotSessionToken).mockResolvedValue(signedIn);
+    const inbox = { name: "index", key: "inbox" };
+    const main = { botId: "bot-1", threadId: "thread-1" };
+    const side = { botId: "bot-1", threadId: "side-1", sideThreadId: "side-1" };
+
+    for (const [id, open, tapped] of [
+      ["tap-side", main, side],
+      ["tap-main", side, main],
+    ] as const) {
+      navigation.getRootState.mockReturnValue(
+        rootWithChatStack([inbox, { name: "thread", key: "open-chat", params: open }]),
+      );
+      await expect(openNotificationResponse(tap(id, tapped))).resolves.toBe(true);
+      expect(navigation.dispatch).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          payload: expect.objectContaining({
+            routes: [inbox, { name: "thread", params: tapped }],
+          }),
+        }),
+      );
+    }
+  });
+
   it("keeps each notification's message target when opening or revisiting a chat", async () => {
     vi.mocked(snapshotSessionToken).mockResolvedValue(signedIn);
     const inbox = { name: "index", key: "inbox" };

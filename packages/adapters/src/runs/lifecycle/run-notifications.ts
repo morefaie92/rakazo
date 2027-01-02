@@ -83,6 +83,7 @@ async function runNotice(
   /** The member a private or Business chat belongs to: nobody else hears about it. */
   privateTo?: string | null;
   groupId: string | null;
+  sideChat: boolean;
   externalConversationId?: string | null;
   bot?: {
     id: string;
@@ -124,6 +125,7 @@ async function runNotice(
           externalConversationId: true,
           externalConversation: { select: { workspaceId: true, userId: true } },
           memberUserId: true,
+          sideChatOfMessageId: true,
         },
       },
     },
@@ -134,6 +136,7 @@ async function runNotice(
     mutedByDefault: chatMutedByDefault(source.bot, source.thread.groupId),
     privateTo: source.thread.memberUserId ?? businessChatMember(source.thread.externalConversation),
     groupId: source.thread.groupId,
+    sideChat: Boolean(source.thread.sideChatOfMessageId),
     externalConversationId: source.thread.externalConversationId,
     bot: source.bot,
   };
@@ -255,7 +258,11 @@ export async function notifyRun(
   await deliverChatNotice(deps, {
     spaceId: run.spaceId,
     recipients,
-    message: { ...message, scheduled: run.trigger === "routine" },
+    message: {
+      ...message,
+      scheduled: run.trigger === "routine",
+      ...(notice.sideChat ? { sideThreadId: message.threadId } : {}),
+    },
     groupId: notice.groupId,
     externalConversationId: notice.externalConversationId,
     bot: notice.bot,

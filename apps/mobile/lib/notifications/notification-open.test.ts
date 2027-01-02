@@ -62,6 +62,11 @@ describe("notification tap routing", () => {
     });
   });
 
+  it("opens the side chat a push comes from", () => {
+    const params = { botId: "bot-1", threadId: "side-1", sideThreadId: "side-1" };
+    expect(notificationOpenTarget(params)).toEqual({ pathname: "/thread", params });
+  });
+
   it("opens the group thread when the run belongs to a group", () => {
     expect(
       notificationOpenTarget({

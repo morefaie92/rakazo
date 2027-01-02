@@ -20,6 +20,8 @@ export interface NotificationMessage {
   messageId?: string;
   /** The finished run, so a device that also polls for finished work does not alert twice. */
   runId?: string;
+  /** Set to threadId when that is a side chat, so a tap opens it and not the bot's chat. */
+  sideThreadId?: string;
   /** Group chat that owns threadId, so a tap does not open the bot's direct thread. */
   groupId?: string;
   /** The team-chat page where the recipient can answer a question. */

@@ -363,7 +363,7 @@ class RakazoNotificationService : Service() {
       val destination = if (run.groupId != null) {
         "rakazo://group-thread?groupId=${Uri.encode(run.groupId)}&name=${Uri.encode(run.groupName.orEmpty())}&spaceId=${Uri.encode(run.spaceId)}&threadId=${Uri.encode(run.threadId)}"
       } else {
-        "rakazo://thread?botId=${Uri.encode(run.botId)}&name=${Uri.encode(run.botName)}&spaceId=${Uri.encode(run.spaceId)}&threadId=${Uri.encode(run.threadId)}"
+        "rakazo://thread?botId=${Uri.encode(run.botId)}&name=${Uri.encode(run.botName)}&spaceId=${Uri.encode(run.spaceId)}&threadId=${Uri.encode(run.threadId)}${SenderPush.sideChatParam(run.sideThreadId)}"
       }
       Intent(
         Intent.ACTION_VIEW,
@@ -501,6 +501,7 @@ private fun runs(
       groupId = row.optionalString("groupId"),
       groupName = row.optionalString("groupName"),
       threadId = row.requiredString("threadId"),
+      sideThreadId = row.optionalString("sideThreadId"),
       status = row.requiredString("status"),
       prompt = row.optString("promptSnippet"),
       trigger = row.requiredString("trigger"),
@@ -522,9 +523,8 @@ private fun latestReply(
   headers: String,
   run: RunRecord,
 ): String? {
-  val target = JSONObject().apply {
-    if (run.groupId != null) put("groupId", run.groupId) else put("botId", run.botId)
-  }
+  val target = JSONObject().putOpt("sideThreadId", run.sideThreadId)
+  if (run.groupId != null) target.put("groupId", run.groupId) else target.put("botId", run.botId)
   val root = rpc(endpoint, token, spaceId, headers, "threads/get", target)
   val messages = root.optJSONArray("messages") ?: return ""
   for (messageIndex in messages.length() - 1 downTo 0) {

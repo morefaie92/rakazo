@@ -92,6 +92,7 @@ function deps({
   notifyOnFinish = true,
   groupId = null as string | null,
   externalConversationId = null as string | null,
+  sideChatOfMessageId = null as string | null,
   workspaceId = "T-1",
   publish = vi.fn(async () => undefined),
   members = ["user-1"],
@@ -119,6 +120,7 @@ function deps({
           bot: { id: "bot-1", name: "Scout", color: "#000000", avatarSet: "", notifyOnFinish },
           thread: {
             groupId,
+            sideChatOfMessageId,
             externalConversationId,
             externalConversation: externalConversationId ? { workspaceId, userId: "user-1" } : null,
           },
@@ -141,6 +143,18 @@ describe("notifyRun chat alerts", () => {
     );
     expect(routine).toHaveProperty("scheduled", true);
     expect(reply).toHaveProperty("scheduled", false);
+  });
+
+  it("tells a phone which side chat a push comes from", async () => {
+    const side = deps({ sideChatOfMessageId: "msg-1" });
+    const main = deps();
+    await notifyRun(side.value, run, message);
+    await notifyRun(main.value, run, message);
+    const [fromSide, fromMain] = [side, main].map(({ send }) =>
+      expoPushData(send.mock.calls[0]![0], "space-1", "delivery-1"),
+    );
+    expect(fromSide).toHaveProperty("sideThreadId", "thread-1");
+    expect(fromMain).not.toHaveProperty("sideThreadId");
   });
 
   it("checks each phone recipient against the saved reply after the live alert", async () => {

@@ -20,12 +20,11 @@ export const forgetOpenChat = () => openChat.set(null);
 
 function savedChat(): { chat: NotificationRoute; sideThreadId?: string } | null {
   try {
-    const saved = JSON.parse(openChat.get() ?? "null");
+    // The chat is read apart from its side chat, which goes back on top of it.
+    const { sideThreadId, ...saved } = JSON.parse(openChat.get() ?? "null") ?? {};
     const chat = notificationOpenTarget(saved);
     if (!chat) return null;
-    return typeof saved.sideThreadId === "string"
-      ? { chat, sideThreadId: saved.sideThreadId }
-      : { chat };
+    return typeof sideThreadId === "string" ? { chat, sideThreadId } : { chat };
   } catch {
     return null;
   }

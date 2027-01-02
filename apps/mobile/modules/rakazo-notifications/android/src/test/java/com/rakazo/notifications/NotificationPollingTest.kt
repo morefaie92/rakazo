@@ -381,6 +381,7 @@ class NotificationPollingTest {
     groupId = null,
     groupName = null,
     threadId = "thread-$id",
+    sideThreadId = null,
     status = "completed",
     prompt = "Prompt",
     trigger = "message",

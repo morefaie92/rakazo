@@ -8,6 +8,8 @@ internal data class RunRecord(
   val groupId: String?,
   val groupName: String?,
   val threadId: String,
+  /** Set when the thread is a side chat of the bot. */
+  val sideThreadId: String?,
   val status: String,
   val prompt: String,
   val trigger: String,

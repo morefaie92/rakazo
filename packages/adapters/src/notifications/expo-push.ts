@@ -62,6 +62,7 @@ export function expoPushData(
     ...(sender ? { sender } : {}),
     botId: message.botId,
     threadId: message.threadId,
+    ...(message.sideThreadId ? { sideThreadId: message.sideThreadId } : {}),
     ...(message.messageId ? { messageId: message.messageId } : {}),
     ...(message.runId ? { runId: message.runId } : {}),
     deliveryId,

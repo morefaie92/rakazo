@@ -63,6 +63,29 @@ describe.skipIf(!enabled)("run activity (PostgreSQL)", () => {
           groups: [],
         });
         expect(afterSwitch).toEqual([]);
+
+        // A run in a side chat names it, so a phone opens that and not the bot's chat.
+        const scope = { spaceId: actor.spaceId, userId: actor.userId };
+        const { threadId } = await resolveThreadTarget(prisma, actor, { botId: eligible.botId });
+        const anchor = await prisma.message.create({
+          data: { threadId, seq: 1, role: "user", blocks: [] },
+        });
+        const side = await prisma.thread.create({
+          data: { ...scope, memberUserId: actor.userId, sideChatOfMessageId: anchor.id },
+        });
+        await prisma.run.create({
+          data: {
+            ...scope,
+            botId: eligible.botId,
+            threadId: side.id,
+            prompt: "Inspect the sample",
+            status: "completed",
+            trigger: "user",
+            completedAt: new Date(),
+          },
+        });
+        const fromSideChat = await listSpaceRuns(prisma, actor, "recent");
+        expect(fromSideChat.find((run) => run.threadId === side.id)?.sideThreadId).toBe(side.id);
       });
     } finally {
       await runAsSystem("clean test fixture", async () => {

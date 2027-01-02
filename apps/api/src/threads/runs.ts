@@ -210,6 +210,7 @@ export async function listSpaceRuns(
             select: { lastReadSeq: true, unread: true, muted: true },
           },
           groupId: true,
+          sideChatOfMessageId: true,
           group: { select: { name: true } },
         },
       },
@@ -239,6 +240,7 @@ export async function listSpaceRuns(
     groupId: row.thread.groupId,
     groupName: row.thread.group ? row.thread.group.name : null,
     threadId: row.threadId,
+    sideThreadId: row.thread.sideChatOfMessageId ? row.threadId : undefined,
     status: row.status as RunActivityRow["status"],
     trigger: row.trigger as RunActivityRow["trigger"],
     browserEgressRoute:
