@@ -7,10 +7,13 @@ import {
   MODEL_CREDITS_EXHAUSTED_ERROR,
   nextCronDateAcross,
   normalizeRunError,
+  runErrorOffersModelFallback,
 } from "@rakazo/core";
 import type { Prisma, PrismaClient, Routine, ThreadEvents } from "@rakazo/db";
-import { lockRows, runAsSystem } from "@rakazo/db";
+import { lockRows, readSpacePolicy, runAsSystem } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
+import { PINNED_PROVIDER_NOT_CONNECTED } from "../models/model-selection.js";
+import { modelLabel } from "../tools/fleet/fleet-list.js";
 import type { RoutineRunRef } from "./routine-backoff.js";
 import { routineHomeThreadId } from "./routine-thread.js";
 import { firstWatchCheck, postRoutineWatchMessage } from "./routine-watch.js";
@@ -41,6 +44,8 @@ async function failingStreak(
     userId: string;
     memberUserId: string | null;
   };
+  /** The model the routine chose for its latest run, unless it follows the bot's. */
+  ownModel: { provider: string; id: string } | null;
 } | null> {
   const routine = await client.routine.findUnique({
     where: { id: run.routineId },
@@ -65,9 +70,16 @@ async function failingStreak(
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: ROUTINE_FAILURE_PAUSE_AFTER,
-    select: { status: true, error: true },
+    select: {
+      status: true,
+      error: true,
+      modelPinned: true,
+      modelProvider: true,
+      modelId: true,
+    },
   });
-  const error = recent[0]?.error;
+  const latest = recent[0];
+  const error = latest?.error;
   if (!error || isServerRunError(error)) {
     return null;
   }
@@ -76,10 +88,14 @@ async function failingStreak(
   if (recent.length < threshold) return null;
   // A different failure, such as an internal error the call site never counts, breaks it.
   const cause = failureCause(error);
+  const ownModel =
+    latest.modelPinned && latest.modelProvider && latest.modelId
+      ? { provider: latest.modelProvider, id: latest.modelId }
+      : null;
   return recent
     .slice(0, threshold)
     .every((row) => row.status === "failed" && row.error && failureCause(row.error) === cause)
-    ? { name: routine.name, error, failureCount: threshold, routine }
+    ? { name: routine.name, error, failureCount: threshold, routine, ownModel }
     : null;
 }
 
@@ -126,7 +142,8 @@ export async function pauseRoutineAfterRepeatedFailures(
     }),
   );
   if (!paused) return;
-  const { kind, recovery, summary } = normalizeRunError(paused.error);
+  const failure = normalizeRunError(paused.error);
+  const { kind, recovery, summary } = failure;
   getLogger().warn("routine.paused_after_failures", {
     "routine.id": run.routineId,
     "space.id": run.spaceId,
@@ -144,16 +161,29 @@ export async function pauseRoutineAfterRepeatedFailures(
     routineHomeThreadId(deps.prisma, paused.routine, run.botId),
   );
   if (!threadId) return;
+  // The bot's own model may work in this chat, so the message says which one failed. A model the
+  // Space locks runs in place of the routine's.
+  const model =
+    runErrorOffersModelFallback(failure) || paused.error === PINNED_PROVIDER_NOT_CONNECTED
+      ? paused.ownModel
+      : null;
+  const policy =
+    model &&
+    (await bestEffort("routine failure pause policy", readSpacePolicy(deps.prisma, run.spaceId)));
+  const ownModel =
+    model && policy && !policy.model
+      ? `It uses its own model, ${modelLabel(model.provider, model.id)}. `
+      : "";
   const text =
     recovery === "signIn"
-      ? `I paused the **${paused.name}** routine because your model sign-in expired.\n\nSign in again in Settings → Models, then turn the routine back on.`
+      ? `I paused the **${paused.name}** routine because your model sign-in expired.\n\n${ownModel}Sign in again in Settings → Models, then turn the routine back on.`
       : isComputerAllowanceUsed(paused.error)
         ? `I paused the **${paused.name}** routine because you have no computer hours left.\n\nUpgrade your plan in Settings → Billing, or switch to a smaller computer or your own device in Settings → Computers, then turn the routine back on.`
         : isComputerOwnAccountRefused(paused.error)
           ? `I paused the **${paused.name}** routine because your computer provider account needs an active plan or more credit.\n\nAdd a plan or credit with your provider, then turn the routine back on.`
           : paused.error === MODEL_CREDITS_EXHAUSTED_ERROR
-            ? `I paused the **${paused.name}** routine because you don't have enough model credits.\n\nAdd credits in Settings → Billing and it turns back on by itself, or connect your own model in Settings → Models and turn it back on.`
-            : `I paused the **${paused.name}** routine because its last ${paused.failureCount} runs failed: ${summary}\n\nReply here and I'll help fix it.`;
+            ? `I paused the **${paused.name}** routine because you don't have enough model credits.\n\n${ownModel}Add credits in Settings → Billing and it turns back on by itself, or connect your own model in Settings → Models and turn it back on.`
+            : `I paused the **${paused.name}** routine because its last ${paused.failureCount} runs failed: ${summary}\n\n${ownModel}Reply here and I'll help fix it.`;
   await postRoutineWatchMessage(deps, {
     spaceId: run.spaceId,
     threadId,

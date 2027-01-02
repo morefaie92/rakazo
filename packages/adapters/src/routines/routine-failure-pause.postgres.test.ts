@@ -9,6 +9,7 @@ import { MODEL_CREDITS_EXHAUSTED_ERROR, MODEL_SIGN_IN_EXPIRED_ERROR } from "@rak
 import type { PrismaClient } from "@rakazo/db";
 import { asSystem, createDb, provisionMessagingIdentity, runAsSystem } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { PINNED_PROVIDER_NOT_CONNECTED } from "../models/model-selection.js";
 import {
   failurePausedRunErrors,
   pauseRoutineAfterRepeatedFailures,
@@ -49,7 +50,7 @@ describePostgres("pausing a routine whose runs keep failing (PostgreSQL)", () =>
     }
   });
 
-  async function fixture() {
+  async function fixture(model: { modelProvider?: string; modelId?: string } = {}) {
     const routine = await system.routine.create({
       data: {
         ...identity,
@@ -78,6 +79,7 @@ describePostgres("pausing a routine whose runs keep failing (PostgreSQL)", () =>
           prompt: "fixture",
           trigger: "routine",
           status,
+          ...(model.modelId && { ...model, modelPinned: true }),
           error: error ?? null,
           createdAt: createdAt ?? new Date(at),
         },
@@ -204,6 +206,26 @@ describePostgres("pausing a routine whose runs keep failing (PostgreSQL)", () =>
 
     await fail(MODEL_SIGN_IN_EXPIRED_ERROR);
     expect(await pauseMessages()).toBe(1);
+  });
+
+  it("names the routine's own model when that model failed", async () => {
+    const ownModel = { modelProvider: "openrouter", modelId: "acme/writer-1" };
+    for (const [error, failures] of [
+      [MODEL_SIGN_IN_EXPIRED_ERROR, 1],
+      [MODEL_CREDITS_EXHAUSTED_ERROR, 1],
+      [PINNED_PROVIDER_NOT_CONNECTED, ROUTINE_FAILURE_PAUSE_AFTER],
+    ] as const) {
+      for (const [model, named] of [
+        [ownModel, true],
+        [{}, false],
+      ] as const) {
+        const { routine, fail, lastPauseMessage } = await fixture(model);
+        for (let index = 0; index < failures; index += 1) await fail(error);
+        expect((await lastPauseMessage()).includes("its own model, acme/writer-1 (")).toBe(named);
+        // A paused routine would come back with the top-up of a later test.
+        await system.routine.delete({ where: { id: routine.id } });
+      }
+    }
   });
 
   it.each([COMPUTER_ALLOWANCE_USED_ERROR, MODEL_CREDITS_EXHAUSTED_ERROR])(
