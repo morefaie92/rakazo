@@ -47,6 +47,7 @@ function OptionSelect<T extends string>({
   "aria-labelledby"?: string;
   "data-testid"?: string;
 }) {
+  const selected = options.find((option) => option.value === value);
   return (
     <Select
       value={value}
@@ -66,7 +67,14 @@ function OptionSelect<T extends string>({
         data-testid={testId}
         className={cn("w-full", className)}
       >
-        <SelectValue placeholder={placeholder} />
+        <SelectValue placeholder={placeholder}>
+          {/* The value is a flex box, so only a child of it can end in an ellipsis. */}
+          {selected ? (
+            <span className="truncate" dir="auto">
+              {selected.label}
+            </span>
+          ) : undefined}
+        </SelectValue>
       </SelectTrigger>
       {/* As wide as its longest option, never narrower than the button. */}
       <SelectContent className="w-max max-w-(--available-width) min-w-(--anchor-width)">

@@ -52,3 +52,33 @@ it("shows and picks an option whose value is empty", async () => {
     container.remove();
   }
 });
+
+it("gives the chosen label its own text direction and leaves other values to the menu", async () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const show = (value: string | null) =>
+    act(async () =>
+      root.render(
+        <OptionSelect
+          aria-label="From"
+          value={value}
+          placeholder="Choose"
+          options={[{ value: "a", label: "Alpha (a@example.com)" }]}
+          onValueChange={() => {}}
+        />,
+      ),
+    );
+  try {
+    const trigger = () => document.querySelector('[role="combobox"]');
+    await show("a");
+    expect(trigger()?.querySelector('[dir="auto"]')?.textContent).toBe("Alpha (a@example.com)");
+    await show(null);
+    expect(trigger()?.textContent).toBe("Choose");
+    await show("gone");
+    expect(trigger()?.textContent).toBe("gone");
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+  }
+});
