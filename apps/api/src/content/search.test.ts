@@ -123,6 +123,30 @@ describe("artifact search batching", () => {
     ]);
   });
 
+  it("finds an older message behind a page of cards of a listed file", async () => {
+    const { prisma } = fixture(1);
+    const bot = { botId: "bot-0", botName: "Bot", threadId: "thread-1" };
+    const card = { kind: "file", artifactId: "artifact-0", name: "report.txt" };
+    const messages = [
+      ...Array.from({ length: 25 }, (_, i) => ({
+        ...bot,
+        id: `card-${i}`,
+        seq: 9,
+        blocks: [card],
+      })),
+      { ...bot, id: "older", seq: 1, blocks: [{ kind: "text", text: "The report is late" }] },
+    ];
+    prisma.$queryRaw
+      .mockResolvedValueOnce([shown("artifact-0", "card-0", 9)])
+      .mockImplementation(async ({ text, values }: Prisma.Sql) => {
+        if (!text.includes("OFFSET") || !text.includes('b.id AS "botId"')) return [];
+        const [limit, offset] = values.slice(-2) as [number, number];
+        return messages.slice(offset, offset + limit);
+      });
+    const hits = await querySpaceSearch(prisma as unknown as PrismaClient, actor, "report");
+    expect(hits.map(({ messageId }) => messageId)).toEqual(["card-0", "older"]);
+  });
+
   it("describes a file by its short type and readable size", async () => {
     const { prisma } = fixture(1);
     const file = {

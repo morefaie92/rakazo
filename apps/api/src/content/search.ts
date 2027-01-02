@@ -48,6 +48,12 @@ function fileSnippet({ mimeType, size }: { mimeType: string; size: number }): st
   return [artifactTypeLabel(mimeType), formatFileSize(size)].filter(Boolean).join(" · ");
 }
 
+/**
+ * A whole page can hold no result: cards of files listed already, or messages that share the
+ * query's tokens without containing the phrase.
+ */
+const MESSAGE_PAGES = 5;
+
 interface MessageMatch {
   sql: Prisma.Sql;
   pairs?: Prisma.Sql;
@@ -66,13 +72,13 @@ async function messageMatch(
       SELECT 1 FROM jsonb_path_query(m.blocks, ${SHOWN_STRINGS}::jsonpath) AS shown(value)
       WHERE shown.value #>> '{}' ILIKE ${`%${escapeSearchWildcards(query)}%`}))`;
   const encryption = contentEncryptionOf(prisma);
-  if (!encryption) return { sql: plaintext, limit, pages: 1 };
+  if (!encryption) return { sql: plaintext, limit, pages: MESSAGE_PAGES };
   const [prefixTokens, pairTokens] = await Promise.all([
     encryption.messageSearchTokens(spaceId, query, "prefix"),
     encryption.messageSearchTokens(spaceId, query, "han-pair"),
   ]);
   // No keys: nothing in the space was ever encrypted (encryption off from the start).
-  if (!prefixTokens.length) return { sql: plaintext, limit, pages: 1 };
+  if (!prefixTokens.length) return { sql: plaintext, limit, pages: MESSAGE_PAGES };
   const indexed = (sets: number[][]) =>
     sets
       .filter((tokens) => tokens.length)
@@ -89,8 +95,7 @@ async function messageMatch(
     sql: Prisma.sql`(${Prisma.join([...prefixes, Prisma.sql`(${UNINDEXED_MESSAGE} AND ${plaintext})`], " OR ")})`,
     pairs: pairs.length ? Prisma.sql`(${Prisma.join(pairs, " OR ")})` : undefined,
     limit: SEARCH_LIMIT * 4,
-    // Candidates can share the query's tokens without containing the phrase.
-    pages: 5,
+    pages: MESSAGE_PAGES,
   };
 }
 
