@@ -46,7 +46,10 @@ const replyMetadata = new Set([
 
 /** Internal, versioned transcript; never a client event payload. */
 export interface TurnCheckpoint {
-  cacheProof?: Pick<TurnCache, "count" | "digest" | "startedAt" | "diagnostics" | "overestimate">;
+  cacheProof?: Pick<
+    TurnCache,
+    "count" | "digest" | "startedAt" | "diagnostics" | "cleanPrefix" | "overestimate"
+  >;
   version: 1;
   /** Credential-free role state; absent on legacy checkpoints. */
   computerMode?: ComputerModeCheckpoint;

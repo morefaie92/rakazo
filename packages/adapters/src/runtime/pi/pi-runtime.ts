@@ -21,7 +21,11 @@ import { turnMedia } from "../../models/endpoints/turn-media.js";
 import { CUT_REPLY_CONTINUATION_PROMPT } from "../../runs/assembly/continuation.prompt.js";
 import { uniqueToolCallIdStream } from "../../runs/turn/tool-call-ids.js";
 import type { ComputerModeCheckpoint, TurnCheckpoint } from "../../runs/turn/turn-checkpoint.js";
-import { restoreTurnCheckpoint, serializeTurnCheckpoint } from "../../runs/turn/turn-checkpoint.js";
+import {
+  restoreTurnCheckpoint,
+  serializeTurnCheckpoint,
+  withoutSavedToolEvidence,
+} from "../../runs/turn/turn-checkpoint.js";
 import { ContextBudgetError } from "../context/context-selection.js";
 import { withLeadingUser } from "../context/leading-user.js";
 import { projectReplayedToolResults } from "../context/replayed-tool-results.js";
@@ -803,7 +807,10 @@ export class PiAgentRuntime implements AgentRuntime {
             turnMessageIds: prepared.turnMessageIds,
             foundConnectorTools: host.foundConnectorTools,
           });
-          return { ...checkpoint, cacheProof: contextPolicy.checkpointProof() };
+          return {
+            ...checkpoint,
+            cacheProof: contextPolicy.checkpointProof(withoutSavedToolEvidence),
+          };
         };
         host.captureCheckpoint = async (toolCallId, executionId) => {
           if (!request.onCheckpoint) return;

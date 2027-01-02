@@ -41,6 +41,13 @@ export const TurnCacheSchema = z.object({
     })
     .optional()
     .catch(undefined),
+  /** Verified prefix before the first message mutated on checkpoint save. */
+  cleanPrefix: z
+    .object({
+      count: z.number().int().positive(),
+      digest: z.string().length(64),
+    })
+    .optional(),
   stripped: z.array(z.number().int().nonnegative()).optional(),
   shortened: z.array(z.number().int().nonnegative()),
   /** Estimated minus reported tokens of these messages, for a model with its own trim point. */
@@ -215,13 +222,33 @@ export function makeCheckpointProof(
   lastRequest: LastCacheRequest,
   sent: Context & { head: string },
   hash: (message: Message) => string,
-): Pick<TurnCache, "count" | "digest" | "startedAt" | "diagnostics" | "overestimate"> {
+  transformOnSave?: (message: Message) => Message,
+): Pick<
+  TurnCache,
+  "count" | "digest" | "startedAt" | "diagnostics" | "cleanPrefix" | "overestimate"
+> {
   const hashes = sent.messages.map(hash);
+  const cleanCount = transformOnSave
+    ? sent.messages.findIndex((message) => transformOnSave(message) !== message)
+    : -1;
   return {
     count: sent.messages.length,
     startedAt: lastRequest.startedAt,
     overestimate: lastRequest.overestimate,
     digest: turnDigest(request.model, lastRequest.model, sent.head, hashes),
+    ...(cleanCount > 0
+      ? {
+          cleanPrefix: {
+            count: cleanCount,
+            digest: turnDigest(
+              request.model,
+              lastRequest.model,
+              sent.head,
+              hashes.slice(0, cleanCount),
+            ),
+          },
+        }
+      : {}),
     diagnostics: {
       ...turnComponents(request.model, lastRequest.model, sent, hashes),
       messageDigests: hashes.slice(0, 256).map((value) => value.slice(0, 12)),
@@ -328,7 +355,7 @@ function warmHistory(
   }: {
     checkpointProof?: Pick<
       TurnCache,
-      "count" | "digest" | "startedAt" | "diagnostics" | "overestimate"
+      "count" | "digest" | "startedAt" | "diagnostics" | "cleanPrefix" | "overestimate"
     >;
     head: string;
     available: number;
@@ -346,6 +373,7 @@ function warmHistory(
           startedAt: checkpointProof.startedAt,
           overestimate: checkpointProof.overestimate,
           ...(checkpointProof.diagnostics ? { diagnostics: checkpointProof.diagnostics } : {}),
+          ...(checkpointProof.cleanPrefix ? { cleanPrefix: checkpointProof.cleanPrefix } : {}),
           shortened: [],
         }).data
       : undefined;
@@ -486,35 +514,49 @@ function warmHistory(
   let verified = prior.count;
   const hashes = messages.slice(0, prior.count).map(hash);
   if (turnDigest(config, model, head, hashes) !== prior.digest) {
-    const old = prior.diagnostics;
-    if (!old) return { ...stats, reason: "digest" };
-    const next = turnComponents(config, model, { ...ctx, messages }, hashes);
-    const changed = old.messageDigests?.findIndex((value, i) => value !== hashes[i]?.slice(0, 12));
-    const miss: TurnDiagnostic = {
-      firstChangedMessage: changed === -1 ? undefined : changed,
-      ...stats,
-      reason: "digest",
-      routeChanged: old.route !== next.route,
-      systemChanged: old.system !== next.system,
-      toolsChanged: old.tools !== next.tools,
-      historyChanged: old.history !== next.history,
-      ...(old.latest && {
-        latestTurnChanged:
-          old.latest.digest !==
-          digest(hashes.filter((_, i) => messages[i]?.role !== "system").slice(-old.latest.count)),
-      }),
-    };
-    // A redaction or expired result in the last turn need not rewrite the
-    // history before it. Use only the fresh selection from that prompt on.
-    if (!old.latest?.prefix || !miss.latestTurnChanged) return miss;
-    verified -= old.latest.count;
-    const prompt = messages[verified];
     if (
-      prompt?.role !== "user" ||
-      firstChange(messages, fresh) >= verified ||
-      turnDigest(config, model, head, hashes.slice(0, verified)) !== old.latest.prefix
-    )
-      return miss;
+      resumed &&
+      prior.cleanPrefix &&
+      prior.cleanPrefix.count < prior.count &&
+      turnDigest(config, model, head, hashes.slice(0, prior.cleanPrefix.count)) ===
+        prior.cleanPrefix.digest
+    ) {
+      verified = prior.cleanPrefix.count;
+    } else {
+      const old = prior.diagnostics;
+      if (!old) return { ...stats, reason: "digest" };
+      const next = turnComponents(config, model, { ...ctx, messages }, hashes);
+      const changed = old.messageDigests?.findIndex(
+        (value, i) => value !== hashes[i]?.slice(0, 12),
+      );
+      const miss: TurnDiagnostic = {
+        firstChangedMessage: changed === -1 ? undefined : changed,
+        ...stats,
+        reason: "digest",
+        routeChanged: old.route !== next.route,
+        systemChanged: old.system !== next.system,
+        toolsChanged: old.tools !== next.tools,
+        historyChanged: old.history !== next.history,
+        ...(old.latest && {
+          latestTurnChanged:
+            old.latest.digest !==
+            digest(
+              hashes.filter((_, i) => messages[i]?.role !== "system").slice(-old.latest.count),
+            ),
+        }),
+      };
+      // A redaction or expired result in the last turn need not rewrite the
+      // history before it. Use only the fresh selection from that prompt on.
+      if (!old.latest?.prefix || !miss.latestTurnChanged) return miss;
+      verified -= old.latest.count;
+      const prompt = messages[verified];
+      if (
+        prompt?.role !== "user" ||
+        firstChange(messages, fresh) >= verified ||
+        turnDigest(config, model, head, hashes.slice(0, verified)) !== old.latest.prefix
+      )
+        return miss;
+    }
   }
   if (resumed || verified !== prior.count || end !== last) {
     // Require the fresh suffix, including every intervening message. Signatures
@@ -539,7 +581,7 @@ function warmHistory(
       }
       return { ...stats, reason: "selection" };
     }
-    if (!resumed)
+    if (!resumed || verified < prior.count)
       messages = withoutThinkingFrom(
         messages,
         verified === prior.count && reply.role === "assistant" ? verified + 1 : verified,

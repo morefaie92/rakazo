@@ -145,7 +145,7 @@ export function createRuntimeContextPolicy(
   options: {
     checkpointProof?: Pick<
       TurnCache,
-      "count" | "digest" | "startedAt" | "diagnostics" | "overestimate"
+      "count" | "digest" | "startedAt" | "diagnostics" | "cleanPrefix" | "overestimate"
     >;
     cacheTracker?: ContextCacheTracker;
     imageTokens?: ContextBudget["imageTokens"];
@@ -972,9 +972,9 @@ export function createRuntimeContextPolicy(
         pendingProjection = undefined;
       }
     },
-    checkpointProof() {
+    checkpointProof(transformOnSave?: (message: Message) => Message) {
       if (!lastRequest || !sent?.messages.length) return;
-      return makeCheckpointProof(request, lastRequest, sent, hash);
+      return makeCheckpointProof(request, lastRequest, sent, hash, transformOnSave);
     },
     turnCache(): TurnCache | undefined {
       if (!lastRequest || !sent?.messages.length) return;
