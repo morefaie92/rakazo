@@ -113,7 +113,7 @@ export function ThreadViewer({
               <ArrowLeft className="size-4" />
             </Button>
           </IconTooltip>
-          <SectionHeading variant="heading" className="truncate">
+          <SectionHeading variant="heading" className="truncate" dir="auto">
             {detail.subject || t`(No subject)`}
           </SectionHeading>
         </div>
@@ -221,9 +221,14 @@ export function ThreadViewer({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-1.5 text-body font-medium text-foreground">
-                  <span className="truncate">{message.fromName || message.fromAddress}</span>
+                  <span dir="auto" className="truncate">
+                    {message.fromName || message.fromAddress}
+                  </span>
                   {message.fromName ? (
-                    <span className="truncate text-label font-normal text-muted-foreground">
+                    <span
+                      dir="auto"
+                      className="truncate text-label font-normal text-muted-foreground"
+                    >
                       {message.fromAddress}
                     </span>
                   ) : null}

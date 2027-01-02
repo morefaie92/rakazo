@@ -120,6 +120,7 @@ export function MailThreadList({
                     </span>
                   ) : null}
                   <span
+                    dir="auto"
                     className={`w-44 shrink-0 truncate text-body-sm ${
                       item.unread
                         ? "font-semibold text-foreground"
@@ -130,6 +131,7 @@ export function MailThreadList({
                   </span>
                   <div className="flex min-w-0 flex-1 items-baseline gap-2">
                     <span
+                      dir="auto"
                       className={`max-w-[45%] shrink-0 truncate text-body-sm ${
                         item.unread ? "font-semibold text-foreground" : "text-foreground"
                       }`}
@@ -137,8 +139,11 @@ export function MailThreadList({
                       {item.subject || t`(No subject)`}
                     </span>
                     {item.snippet ? (
-                      <span className="min-w-0 truncate text-body-sm text-muted-foreground">
-                        — {item.snippet}
+                      <span className="flex min-w-0 gap-1 overflow-hidden text-body-sm text-muted-foreground">
+                        —
+                        <span dir="auto" className="truncate">
+                          {item.snippet}
+                        </span>
                       </span>
                     ) : null}
                   </div>
@@ -184,6 +189,7 @@ export function MailThreadList({
                       </>
                     ) : null}
                     <span
+                      dir="auto"
                       className={`min-w-0 flex-1 truncate text-body-sm ${
                         item.unread
                           ? "font-semibold text-foreground"
@@ -208,13 +214,16 @@ export function MailThreadList({
                     </span>
                   </div>
                   <p
+                    dir="auto"
                     className={`truncate text-body-sm ${
                       item.unread ? "font-medium text-foreground" : "text-foreground"
                     }`}
                   >
                     {item.subject || t`(No subject)`}
                   </p>
-                  <p className="line-clamp-1 text-label text-muted-foreground">{item.snippet}</p>
+                  <p dir="auto" className="line-clamp-1 text-label text-muted-foreground">
+                    {item.snippet}
+                  </p>
                   {item.labelIds.length > 0 ? (
                     <div className="flex flex-wrap gap-1 pt-0.5">
                       {item.labelIds.map((id) => {
