@@ -605,19 +605,23 @@ it("points a server that cannot register a client at the client ID fields", asyn
     Array.from(host.querySelectorAll("button")).find((item) => item.textContent === label);
   const advancedOpen = () =>
     host.querySelector('[data-slot="disclosure"]')?.hasAttribute("data-open") ?? false;
+  const clientIdField = () => host.querySelector("#mcp-oauth-client-id")?.parentElement;
+  const back = () => host.querySelector<HTMLButtonElement>('button[aria-label="Back"]')?.click();
   try {
     await act(async () => root.render(overlay()));
     await vi.waitFor(() => expect(button("Connect OAuth")).toBeDefined());
+    await act(async () => button("Edit")?.click());
+    expect(clientIdField()?.textContent).toBe("OAuth client ID (optional)");
+    await act(async () => back());
     expect(advancedOpen()).toBe(false);
 
     await act(async () => button("Connect OAuth")?.click());
     expect(host.querySelector('[role="alert"]')?.textContent).toBe("Needs an OAuth client ID");
     expect(button("Save")).toBeDefined();
     expect(advancedOpen()).toBe(true);
+    expect(clientIdField()?.textContent).toBe("OAuth client ID");
 
-    await act(async () =>
-      host.querySelector<HTMLButtonElement>('button[aria-label="Back"]')?.click(),
-    );
+    await act(async () => back());
     // The server now says why, and a sign-in that cannot work is no longer offered.
     await vi.waitFor(() =>
       expect(host.querySelector('[data-testid="mcp-health"]')?.textContent).toContain(
@@ -627,6 +631,7 @@ it("points a server that cannot register a client at the client ID fields", asyn
     expect(button("Connect OAuth")).toBeUndefined();
     await act(async () => button("Edit")?.click());
     expect(advancedOpen()).toBe(true);
+    expect(clientIdField()?.textContent).toBe("OAuth client ID");
   } finally {
     await act(async () => root.unmount());
   }

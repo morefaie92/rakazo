@@ -54,6 +54,8 @@ export type McpServerDraft = {
   headerValue: string;
   oauthClientId: string;
   oauthClientSecret: string;
+  /** Sign-in cannot work until a client ID is entered. */
+  oauthClientRequired: boolean;
   oauthAuthorizationServer: string;
   oauthScope: string;
   oauthParams: string;
@@ -95,6 +97,7 @@ export function emptyMcpServerDraft(transport: McpTransport): McpServerDraft {
     headerValue: "",
     oauthClientId: "",
     oauthClientSecret: "",
+    oauthClientRequired: false,
     oauthAuthorizationServer: "",
     oauthScope: "",
     oauthParams: "",
@@ -128,6 +131,7 @@ export function mcpServerDraftFor(
     oauthClientId: server.oauthClientId ?? "",
     oauthAuthorizationServer: server.oauthAuthorizationServer ?? "",
     envRows: rows.length > 0 ? rows : draft.envRows,
+    oauthClientRequired: showOAuthClient,
     advancedOpen: showOAuthClient,
   };
 }
@@ -667,7 +671,11 @@ export function McpOAuthClientFields({
       <McpOAuthClientLinks hint={mcpOAuthIssuerHint(authorizationServer)} />
       <Field>
         <FieldLabel htmlFor="mcp-oauth-client-id">
-          <Trans>OAuth client ID (optional)</Trans>
+          {draft.oauthClientRequired ? (
+            <Trans>OAuth client ID</Trans>
+          ) : (
+            <Trans>OAuth client ID (optional)</Trans>
+          )}
         </FieldLabel>
         <Input
           ref={oauthClientIdInput}

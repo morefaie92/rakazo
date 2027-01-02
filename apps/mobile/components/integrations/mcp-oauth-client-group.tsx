@@ -19,12 +19,15 @@ export function McpOAuthClientGroup({
   draft,
   edit,
   busy,
+  clientIdRequired,
   redirectUri,
   authorizationServer,
 }: {
   draft: McpOAuthClientDraft;
   edit: (patch: Partial<McpOAuthClientDraft>) => void;
   busy: boolean;
+  /** Sign-in cannot work until a client ID is entered. */
+  clientIdRequired?: boolean;
   /** The callback URL the server reports; an older API reports none. */
   redirectUri?: string;
   authorizationServer?: string | null;
@@ -32,6 +35,7 @@ export function McpOAuthClientGroup({
   const { t } = useLingui();
   const [copiedRedirect, copy] = useCopyConfirmation();
   const issuerHint = mcpOAuthIssuerHint(authorizationServer);
+  const clientIdLabel = clientIdRequired ? t`OAuth client ID` : t`OAuth client ID (optional)`;
   return (
     <SettingsGroup label={t`OAuth client`}>
       {redirectUri ? (
@@ -107,8 +111,8 @@ export function McpOAuthClientGroup({
       />
       <SettingsInputRow
         key="client-id"
-        accessibilityLabel={t`OAuth client ID (optional)`}
-        placeholder={t`OAuth client ID (optional)`}
+        accessibilityLabel={clientIdLabel}
+        placeholder={clientIdLabel}
         editable={!busy}
         autoCapitalize="none"
         autoCorrect={false}

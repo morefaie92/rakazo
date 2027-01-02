@@ -502,7 +502,7 @@ it("offers the OAuth client fields instead of a sign-in the server would refuse"
   expect(container.textContent).toContain("Needs an OAuth client ID");
   expect(container.textContent).not.toContain("Connect");
   // The screen opens Advanced itself for a server that needs a client.
-  expect(container.querySelector('input[aria-label="OAuth client ID (optional)"]')).not.toBeNull();
+  expect(container.querySelector('input[aria-label="OAuth client ID"]')).not.toBeNull();
 });
 
 it("lists a server's accounts in another Space but adds them only where it was added", async () => {

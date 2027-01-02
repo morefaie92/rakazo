@@ -514,7 +514,7 @@ test("sends a custom MCP server without client registration to its settings", as
   await chooseOption(form.getByLabel("Authentication", { exact: true }), "OAuth");
   await form.getByRole("button", { name: "Save and sign in", exact: true }).click();
 
-  await expect(form.getByLabel("OAuth client ID (optional)")).toBeFocused();
+  await expect(form.getByLabel("OAuth client ID", { exact: true })).toBeFocused();
   await expect(form.getByRole("alert")).toContainText("Needs an OAuth client ID");
   await captureScreenshot(page, testInfo, "mcp-custom-oauth-client-required");
 });
@@ -584,7 +584,7 @@ test("asks for a client ID when the MCP server cannot register one", async ({ pa
   await page.getByRole("button", { name: "Connect OAuth", exact: true }).click();
 
   await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("Needs an OAuth client ID");
-  await expect(page.getByLabel("OAuth client ID (optional)")).toBeFocused();
+  await expect(page.getByLabel("OAuth client ID", { exact: true })).toBeFocused();
   await captureScreenshot(page, testInfo, "mcp-oauth-client-required");
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByTestId("mcp-health")).toContainText("Needs an OAuth client ID");

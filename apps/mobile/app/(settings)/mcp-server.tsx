@@ -402,6 +402,7 @@ function McpServerScreen({ id }: { id: string }) {
                 draft={draft}
                 edit={edit}
                 busy={busy}
+                clientIdRequired={state === "needs_client"}
                 redirectUri={server.oauthRedirectUri}
                 authorizationServer={server.oauthAuthorizationServer}
               />
